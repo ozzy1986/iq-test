@@ -9,6 +9,8 @@ use Iq\Container;
 use Iq\Infra\Database;
 use Iq\Infra\Uuid;
 use Iq\Test\Generator;
+use Iq\Http\HttpError;
+use Iq\Test\SessionLookup;
 use Iq\Test\SessionStatus;
 use Iq\Test\SessionView;
 use Iq\Test\TestSession;
@@ -120,5 +122,20 @@ final class TestSessionRepositoryTest extends TestCase
         $json = json_encode($state, JSON_THROW_ON_ERROR);
         self::assertStringNotContainsString('"iq"', $json);
         self::assertFalse($state['access']);
+    }
+
+    public function testLookupGivesNotFoundForMalformedAndMissing(): void
+    {
+        $lookup = $this->app->get(SessionLookup::class);
+        $s = $this->started(Uuid::v4());
+        self::assertSame($s->id, $lookup->get($s->id)->id);
+        foreach (['nope', Uuid::v4(), strtoupper($s->id)] as $id) {
+            try {
+                $lookup->get($id);
+                self::fail("ожидался 404 для $id");
+            } catch (HttpError $e) {
+                self::assertSame([404, 'Тест не найден'], [$e->status, $e->detail]);
+            }
+        }
     }
 }
