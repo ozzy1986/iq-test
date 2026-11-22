@@ -1,0 +1,18 @@
+# Запуск из корня проекта: tools/vendor/bin/phpstan analyse -c tools/phpstan.neon
+includes:
+    - vendor/phpstan/phpstan-phpunit/extension.neon
+parameters:
+    level: max
+    paths:
+        - ../app/src
+        - ../app/services
+        - ../app/routes
+        - ../app/cron
+        - ../app/bootstrap.php
+        - ../public_html
+        - ../tests
+    excludePaths:
+        analyse:
+            - ../tests/fixtures
+    tmpDir: .phpstan-cache
+    treatPhpDocTypesAsCertain: false
