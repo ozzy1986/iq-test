@@ -23,6 +23,9 @@ final class TestApp
     public static function boot(): Container
     {
         $root = dirname(__DIR__);
+        // Контейнер прошлого теста держит соединение с БД, а маршруты ссылаются на контейнер — это цикл,
+        // и без явной сборки соединения копятся до лимита max_user_connections.
+        gc_collect_cycles();
         if (!self::$prepared) {
             self::recreateDatabase(Config::load($root));
             self::$prepared = true;

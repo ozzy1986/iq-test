@@ -9,6 +9,7 @@ use Iq\Billing\Billing;
 use Iq\Http\HttpError;
 use Iq\Http\Request;
 use Iq\Infra\Uuid;
+use Iq\Test\Email;
 use Iq\Test\SessionLookup;
 use Iq\Test\SessionView;
 use Iq\Test\TestSessionRepository;
@@ -38,7 +39,7 @@ final readonly class BillingController
     public function checkout(Request $request): array
     {
         // Почта — до поиска прохождения: так отвечала Python-версия (тело проверялось раньше обработчика).
-        $email = CheckoutInput::email($request->json());
+        $email = Email::normalize($request->json()['email'] ?? null);
         // Без блокировки: нужен только профиль, а он у прохождения не меняется.
         $session = $this->lookup->get($request->param('id'));
         $id = $session->id;
