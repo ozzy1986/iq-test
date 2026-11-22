@@ -164,8 +164,8 @@ api.php → Router → Middleware (заголовки, лимит тела, ли
 Cron на хостинге запускается через `/opt/php8.5/bin/php` (просто `php` в консоли — это 8.2). Строки cron (проект `/home/c/cv55478/iq.ozzy1986.com`):
 
 ```
-17 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/calibrate.php
-43 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/cleanup.php
+17 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/calibrate.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-calibrate.log 2>&1
+43 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/cleanup.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-cleanup.log 2>&1
 ```
 
 `cleanup.php` удаляет начатые прохождения без платежей старше 7 дней, законченные прохождения профилей без платежей и подписки
