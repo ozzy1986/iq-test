@@ -137,12 +137,12 @@ final class Bank
     }
 
     /**
-     * Варианты-числа: верный и ближайшие правдоподобные ошибки, без повторов.
+     * Варианты-числа: верный и ближайшие правдоподобные ошибки, без повторов. Общий для банка и генератора.
      *
      * @param list<int> $wrong
      * @return array{list<string>, int}
      */
-    private static function numeric(Rng $rng, int $right, array $wrong, int $n = 5): array
+    public static function numericOptions(Rng $rng, int $right, array $wrong, int $n = 5): array
     {
         $pool = [];
         foreach ($wrong as $value) {
@@ -264,7 +264,7 @@ final class Bank
         $total = $diff + 2 * $pen;
         $notebook = $pen + $diff;
         $cheaperPen = $total - $diff;
-        [$options, $right] = self::numeric($rng, $pen, [$cheaperPen, $pen * 2 + 5, intdiv($diff, 10), $pen + 5, $pen * 3]);
+        [$options, $right] = self::numericOptions($rng, $pen, [$cheaperPen, $pen * 2 + 5, intdiv($diff, 10), $pen + 5, $pen * 3]);
 
         return self::item(
             "Тетрадь и ручка вместе стоят $total ₽. Тетрадь дороже ручки на $diff ₽. Сколько рублей стоит ручка?",
@@ -296,7 +296,7 @@ final class Bank
     {
         $n = $rng->choice([5, 6, 7, 8]);
         $m = $rng->choice([40, 60, 100]);
-        [$options, $right] = self::numeric($rng, $n, [$m, 1, intdiv($m, $n), $n * 2, intdiv($m * $n, 10)]);
+        [$options, $right] = self::numericOptions($rng, $n, [$m, 1, intdiv($m, $n), $n * 2, intdiv($m * $n, 10)]);
 
         return self::item(
             "$n станков за $n минут делают $n деталей. За сколько минут $m станков сделают $m деталей?",
@@ -341,7 +341,7 @@ final class Bank
     {
         [$k, $word] = $rng->choice([[3, 'трёх'], [4, 'четырёх'], [5, 'пяти']]);
         $next = $k + 1;
-        [$options, $right] = self::numeric($rng, $next, [$k, 2, $k * 2, $k + 2, $k - 1]);
+        [$options, $right] = self::numericOptions($rng, $next, [$k, 2, $k * 2, $k + 2, $k - 1]);
 
         return self::item(
             "В тёмном ящике вперемешку лежат носки $word цветов. Какое наименьшее число носков нужно достать, "
@@ -362,7 +362,7 @@ final class Bank
         $father = $times * ($son + $years) - $years;
         $fatherThen = $father + $years;
         $sonThen = $son + $years;
-        [$options, $right] = self::numeric($rng, $years, [$years + 2, $years * 2, $years - 1, $years + 5, $son]);
+        [$options, $right] = self::numericOptions($rng, $years, [$years + 2, $years * 2, $years - 1, $years + 5, $son]);
 
         return self::item(
             "Отцу $father лет, сыну — $son. Через сколько лет отец будет $word старше сына?",
@@ -377,7 +377,7 @@ final class Bank
     {
         $days = $rng->choice([20, 30, 48]);
         $dayBeforeFull = $days - 1;
-        [$options, $right] = self::numeric(
+        [$options, $right] = self::numericOptions(
             $rng,
             $dayBeforeFull,
             [intdiv($days, 2), $days - 2, intdiv($days, 4), $days - 10, intdiv($days, 2) + 1],
@@ -398,7 +398,7 @@ final class Bank
         $n = $rng->choice([5, 6, 7, 8]);
         $pairs = $n * ($n - 1);
         $games = intdiv($pairs, 2);
-        [$options, $right] = self::numeric($rng, $games, [$pairs, $n * $n, $n * 2, $games + $n, $games - 1]);
+        [$options, $right] = self::numericOptions($rng, $games, [$pairs, $n * $n, $n * 2, $games + $n, $games - 1]);
 
         return self::item(
             "В турнире $n участников, каждый сыграл с каждым ровно одну партию. Сколько всего партий сыграно?",
@@ -429,7 +429,7 @@ final class Bank
     private static function coins(Rng $rng): array
     {
         [$coins, $weighings] = $rng->choice([[9, 2], [27, 3]]);
-        [$options, $right] = self::numeric($rng, $weighings, [1, 2, 3, 4, 5, intdiv($coins, 2)]);
+        [$options, $right] = self::numericOptions($rng, $weighings, [1, 2, 3, 4, 5, intdiv($coins, 2)]);
 
         return self::item(
             "Среди $coins одинаковых на вид монет одна фальшивая — она легче остальных. За какое наименьшее число "
@@ -447,7 +447,7 @@ final class Bank
         [$height, $up, $down, $day] = $rng->choice([[10, 3, 2, 8], [12, 4, 2, 5], [9, 4, 3, 6]]);
         $gain = $up - $down;
         $startOfDay = ($day - 1) * $gain; // высота к утру последнего дня
-        [$options, $right] = self::numeric(
+        [$options, $right] = self::numericOptions(
             $rng,
             $day,
             [intdiv($height, $gain), $day + 1, $day - 1, intdiv($height, $up), $day + 2],
