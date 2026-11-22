@@ -62,6 +62,16 @@ final class HtaccessTest extends TestCase
         self::assertContains('RewriteRule ^ index.php [L,QSA]', $this->rules);
     }
 
+    public function testMissingBuildAssetIs404BeforeAppFallback(): void
+    {
+        $assets = array_search('RewriteRule ^assets/ - [R=404,L]', $this->rules, true);
+        $fallback = array_search('RewriteRule ^ index.php [L,QSA]', $this->rules, true);
+        self::assertIsInt($assets);
+        self::assertIsInt($fallback);
+        self::assertSame('RewriteCond %{REQUEST_FILENAME} !-f', $this->rules[$assets - 1]);
+        self::assertLessThan($fallback, $assets);
+    }
+
     public function testDeniesDotfilesAndOtherPhpFiles(): void
     {
         self::assertContains('RewriteRule ^(.*/)?\.(?!well-known/) - [F,L]', $this->rules);

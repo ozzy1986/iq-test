@@ -28,6 +28,10 @@ RewriteRule ^ https://iq.ozzy1986.com%{REQUEST_URI} [R=301,L]
 # API: /api и /api/... → api.php (путь остаётся в REQUEST_URI, query сохраняется).
 RewriteRule ^api(/.*)?$ api.php [L,QSA]
 
+# Несуществующий файл сборки — 404, а не HTML: иначе браузер со старой страницей получит HTML вместо JS.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteRule ^assets/ - [R=404,L]
+
 # Существующие файлы и каталоги отдаём как есть; всё остальное — страницы приложения, index.php.
 RewriteCond %{REQUEST_FILENAME} !-f
 RewriteCond %{REQUEST_FILENAME} !-d
