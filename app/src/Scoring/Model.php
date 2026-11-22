@@ -22,9 +22,11 @@ final class Model
      */
     public static function grid(): array
     {
-        static $grid = null;
-        return $grid ??= array_map(static fn (int $i): float => -4 + 0.05 * $i, range(0, 160));
+        return self::$grid ??= array_map(static fn (int $i): float => -4 + 0.05 * $i, range(0, 160));
     }
+
+    /** @var list<float>|null */
+    private static ?array $grid = null;
 
     /** Вероятность верного ответа при уровне θ, сложности b и шансе угадать $guess. */
     public static function probability(float $theta, float $b, float $guess): float
