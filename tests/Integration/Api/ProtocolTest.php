@@ -12,6 +12,13 @@ final class ProtocolTest extends ApiTestCase
     private const RATE_LIMITED = 'Слишком много запросов. Попробуйте через минуту.';
     private const TOO_LARGE = 'Слишком большой запрос';
 
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // Лимиты считаются по минутным окнам: на живых часах окно может смениться посреди теста.
+        $this->freezeClock();
+    }
+
     public function testUnknownRouteIsJsonWithDetail(): void
     {
         $res = $this->send('GET', '/api/nope');
