@@ -26,7 +26,7 @@ if (count($args) !== 6) {
 $c->instance(PaymentProvider::class, new SlowRecordingProvider($log, 300_000));
 $c->get(Database::class)->pdo();  // соединение заранее, чтобы старт был действительно одновременным
 // Браузер владельца прохождения: без его cookie оплата чужого прохождения — 404.
-$cookies = [ProfileCookie::NAME => $c->get(ProfileCookie::class)->sign($profile)];
+$cookies = [$c->get(ProfileCookie::class)->name() =>$c->get(ProfileCookie::class)->sign($profile)];
 
 while (microtime(true) < (float) $startAt) {
     usleep(1000);

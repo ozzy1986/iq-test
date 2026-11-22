@@ -104,7 +104,7 @@ final class ProfileCookieTest extends TestCase
     {
         $header = $this->cookie(secure: true)->header(self::PROFILE);
         $parts = array_map('trim', explode(';', $header));
-        self::assertSame(ProfileCookie::NAME . '=' . $this->cookie()->sign(self::PROFILE), $parts[0]);
+        self::assertSame($this->cookie()->name() . '=' . $this->cookie()->sign(self::PROFILE), $parts[0]);
         self::assertContains('HttpOnly', $parts);
         self::assertContains('SameSite=Lax', $parts);
         self::assertContains('Path=/', $parts);
@@ -114,6 +114,14 @@ final class ProfileCookieTest extends TestCase
 
         $plain = $this->cookie(secure: false)->header(self::PROFILE);
         self::assertNotContains('Secure', array_map('trim', explode(';', $plain)), 'по http браузер не сохранит Secure-cookie');
+    }
+
+    public function testNameHasHostPrefixOnlyOverHttps(): void
+    {
+        self::assertSame('__Host-iq_p', $this->cookie(secure: true)->name());
+        self::assertSame('iq_p', $this->cookie(secure: false)->name());
+        self::assertStringStartsWith('__Host-iq_p=', $this->cookie(secure: true)->header(self::PROFILE));
+        self::assertStringStartsWith('iq_p=', $this->cookie(secure: false)->header(self::PROFILE));
     }
 
     public function testIdentityOwnsOnlyItsProfile(): void

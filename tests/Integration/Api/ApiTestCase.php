@@ -90,13 +90,19 @@ abstract class ApiTestCase extends TestCase
     /** Дальше запросы идут от браузера с подписанной cookie этого профиля (прохождения, положенные в базу). */
     protected function actAs(string $profileId): void
     {
-        $this->cookies = [ProfileCookie::NAME => $this->app->get(ProfileCookie::class)->sign($profileId)];
+        $this->cookies = [$this->cookieName() => $this->app->get(ProfileCookie::class)->sign($profileId)];
+    }
+
+    /** Имя cookie профиля при текущей конфигурации (по https — с префиксом __Host-). */
+    protected function cookieName(): string
+    {
+        return $this->app->get(ProfileCookie::class)->name();
     }
 
     /** Профиль текущего «браузера» — из его cookie, как его видит сервер. */
     protected function currentProfile(): string
     {
-        $profile = $this->app->get(ProfileCookie::class)->verify($this->cookies[ProfileCookie::NAME] ?? null);
+        $profile = $this->app->get(ProfileCookie::class)->verify($this->cookies[$this->cookieName()] ?? null);
         self::assertNotNull($profile, 'у браузера есть действующая cookie профиля');
         return $profile;
     }

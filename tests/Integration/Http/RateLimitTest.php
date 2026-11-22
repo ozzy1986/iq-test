@@ -143,11 +143,59 @@ final class RateLimitTest extends TestCase
     {
         $limiter = new RateLimiter($this->app->get(Database::class), $this->clock, $this->app->get(Config::class), purgeOneIn: 1);
         $limiter->hit('a', '198.51.100.1', 3);
-        $limiter->hit('b', '198.51.100.2', 3);
+        $limiter->hit('a', '198.51.100.2', 3);
         $this->clock->unix = self::at(1, 1, 0, 5, 10);
         $limiter->hit('a', '198.51.100.1', 3);
         self::assertSame(1, $this->rows());
         self::assertSame(1, $this->rows('SELECT COUNT(*) AS n FROM rate_limits WHERE window_start = ' . self::at(1, 1, 0, 5, 0)));
+    }
+
+    /** Минутная чистка не должна съесть суточное окно: оно начато в полночь, то есть «раньше» текущей минуты. */
+    public function testMinutePurgeKeepsTheRunningDailyWindow(): void
+    {
+        $limiter = new RateLimiter($this->app->get(Database::class), $this->clock, $this->app->get(Config::class), purgeOneIn: 1);
+        for ($i = 0; $i < 2; $i++) {
+            $limiter->hit('d', '198.51.100.1', 2, 86400);
+        }
+        $this->clock->unix = self::at(1, 1, 12, 0, 0);
+        $limiter->hit('a', '198.51.100.1', 3);
+        $limiter->hit('a', '198.51.100.1', 3);
+        self::assertSame(2, $this->rows('SELECT hits AS n FROM rate_limits WHERE bucket = \'d\''));
+        self::assertNotNull($limiter->hit('d', '198.51.100.1', 2, 86400));
+    }
+
+    public function testDailyWindowRetryAfterIsSecondsLeftInTheDay(): void
+    {
+        // 00:00:10 UTC: до конца суток 86390 секунд
+        self::assertNull($this->app->get(RateLimiter::class)->hit('d', '198.51.100.1', 1, 86400));
+        self::assertSame(86390, $this->app->get(RateLimiter::class)->hit('d', '198.51.100.1', 1, 86400));
+        $this->clock->unix = self::at(1, 2, 0, 0, 0);
+        self::assertNull($this->app->get(RateLimiter::class)->hit('d', '198.51.100.1', 1, 86400));
+    }
+
+    public function testRouteWithSeveralLimitsStopsAtTheFirstExceededOne(): void
+    {
+        $this->app->get(Router::class)->post('/api/t/two', static fn (): array => ['ok' => true], ['limit' => [['m', 2], ['dd', 3, 86400]]]);
+        $this->hit('/api/t/two');
+        $this->hit('/api/t/two');
+        $blocked = $this->hit('/api/t/two');
+        self::assertSame(429, $blocked->status);
+        self::assertSame('50', $blocked->headers['Retry-After'], 'минутный лимит сработал первым');
+        self::assertSame(2, $this->rows('SELECT hits AS n FROM rate_limits WHERE bucket = \'dd\''), 'отклонённый запрос суточный не расходует');
+
+        // Следующая минута: минутный лимит свободен, суточный (3) ещё держит один запрос — потом 429 с остатком суток.
+        $this->clock->unix = self::at(1, 1, 0, 1, 10);
+        self::assertSame(200, $this->hit('/api/t/two')->status);
+        $res = $this->hit('/api/t/two');
+        self::assertSame(429, $res->status);
+        self::assertSame(['detail' => 'Слишком много запросов. Попробуйте через минуту.'], TestApp::json($res));
+        self::assertSame((string) (86400 - 70), $res->headers['Retry-After']);
+    }
+
+    public function testMalformedLimitOptionIsRejected(): void
+    {
+        $this->app->get(Router::class)->post('/api/t/bad', static fn (): array => ['ok' => true], ['limit' => [['x', 'many']]]);
+        self::assertSame(500, $this->hit('/api/t/bad')->status, 'ошибка в описании маршрута — 500, а не пропуск без лимита');
     }
 
     public function testPurgeKeepsCurrentWindowCounting(): void

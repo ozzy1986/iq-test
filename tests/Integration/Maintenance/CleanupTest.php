@@ -1,0 +1,123 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Iq\Tests\Integration\Maintenance;
+
+use Iq\Container;
+use Iq\Infra\Clock;
+use Iq\Infra\Database;
+use Iq\Maintenance\Cleanup;
+use Iq\Tests\FrozenClock;
+use Iq\Tests\TestApp;
+use PHPUnit\Framework\TestCase;
+
+final class CleanupTest extends TestCase
+{
+    private const NOW = '2026-11-22 12:00:00.000';
+
+    private Container $app;
+    private Database $db;
+
+    protected function setUp(): void
+    {
+        $this->app = TestApp::boot();
+        $this->app->instance(Clock::class, new FrozenClock(self::NOW));
+        $this->db = $this->app->get(Database::class);
+    }
+
+    private static function id(int $n): string
+    {
+        return sprintf('%036d', $n);
+    }
+
+    private function session(int $n, string $status, string $daysAgo, int $profile): void
+    {
+        $at = gmdate('Y-m-d H:i:s', (int) strtotime(self::NOW . ' UTC') - (int) ((float) $daysAgo * 86400));
+        $this->db->run(
+            'INSERT INTO test_sessions (id, profile_id, created_at, finished_at, status, questions, answers) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [self::id($n), self::id(1000 + $profile), $at, $status === 'finished' ? $at : null, $status, '[]', '{}'],
+        );
+    }
+
+    private function payment(int $sessionN, int $profile): void
+    {
+        $this->db->run(
+            "INSERT INTO payments (session_id, profile_id, created_at, amount, provider, idempotency_key, status)
+             VALUES (?, ?, '2026-11-01 00:00:00', 2900, 'fake', ?, 'succeeded')",
+            [self::id($sessionN), self::id(1000 + $profile), self::id(5000 + $sessionN)],
+        );
+    }
+
+    /** @return list<int> номера оставшихся прохождений */
+    private function remaining(): array
+    {
+        return array_map(
+            static fn (array $r): int => is_string($r['id']) ? (int) $r['id'] : -1,
+            $this->db->all('SELECT id FROM test_sessions ORDER BY id'),
+        );
+    }
+
+    public function testDeletesOnlyStaleUnpaidSessions(): void
+    {
+        $this->session(1, 'started', '8', 1);     // брошено, старое — удалить
+        $this->session(2, 'started', '6.5', 2);   // свежее — оставить
+        $this->session(3, 'started', '30', 3);    // старое, но с платежом — оставить
+        $this->payment(3, 3);
+        $this->session(4, 'finished', '181', 4);  // старое законченное без платежей — удалить
+        $this->session(5, 'finished', '179', 5);  // свежее законченное — оставить
+        $this->session(6, 'finished', '400', 6);  // профиль платил (другим прохождением) — оставить
+        $this->session(7, 'started', '1', 6);
+        $this->payment(7, 6);
+        $this->session(8, 'started', '10', 4);    // начатое профиля 4: удаляется по своему сроку
+
+        $summary = $this->app->get(Cleanup::class)->run();
+
+        self::assertSame(['started' => 2, 'finished' => 1], ['started' => $summary['started'], 'finished' => $summary['finished']]);
+        self::assertSame([2, 3, 5, 6, 7], $this->remaining());
+    }
+
+    public function testKeepsFinishedSessionsOfProfilesWithASubscription(): void
+    {
+        $this->session(1, 'finished', '300', 1);
+        $this->db->run(
+            "INSERT INTO subscriptions (profile_id, plan, status, started_at, current_period_end) VALUES (?, 'monthly', 'active', '2026-10-01 00:00:00', '2026-12-01 00:00:00')",
+            [self::id(1001)],
+        );
+        $this->app->get(Cleanup::class)->run();
+        self::assertSame([1], $this->remaining());
+    }
+
+    public function testWorksInBatchesAndRepeatsUntilDone(): void
+    {
+        $n = Cleanup::BATCH * 2 + 5;
+        $this->db->run('SET SESSION cte_max_recursion_depth = 10000');
+        $this->db->run(
+            "INSERT INTO test_sessions (id, profile_id, created_at, status, questions, answers)
+             SELECT UUID(), UUID(), '2026-01-01 00:00:00', 'started', '[]', '{}'
+             FROM (WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < $n) SELECT i FROM s) t",
+        );
+        self::assertSame($n, $this->app->get(Cleanup::class)->run()['started']);
+        self::assertSame([], $this->remaining());
+    }
+
+    public function testPurgesRateLimitsOlderThanTwoDaysButKeepsRecentOnes(): void
+    {
+        $now = (int) strtotime(self::NOW . ' UTC');
+        $insert = 'INSERT INTO rate_limits (bucket, key_hash, window_start, hits) VALUES (?, ?, ?, 1)';
+        $this->db->run($insert, ['create', str_repeat('a', 32), $now - 3 * 86400]);
+        $this->db->run($insert, ['create', str_repeat('b', 32), $now - 86400 - 3600]);
+        $this->db->run($insert, ['create_day', str_repeat('c', 32), $now - 3600]);
+
+        self::assertSame(1, $this->app->get(Cleanup::class)->run()['rate_limits']);
+        $row = $this->db->one('SELECT COUNT(*) AS n FROM rate_limits');
+        self::assertSame(2, $row['n'] ?? null);    }
+
+    public function testSecondRunDeletesNothing(): void
+    {
+        $this->session(1, 'started', '8', 1);
+        $cleanup = $this->app->get(Cleanup::class);
+        $cleanup->run();
+        self::assertSame(['started' => 0, 'finished' => 0, 'rate_limits' => 0], $cleanup->run());
+    }
+}

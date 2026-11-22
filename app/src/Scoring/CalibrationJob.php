@@ -47,6 +47,8 @@ final readonly class CalibrationJob
     }
 
     /**
+     * Первое законченное прохождение каждого профиля: профиль (cookie) выдаётся бесплатно, и скриптом из одного
+     * браузера иначе можно набрать сколько угодно «прохождений» и сдвинуть сложности заданий.
      * Постранично по первичному ключу: память не растёт с числом прохождений.
      *
      * @return Generator<int, array{seconds: float, questions: list<array<mixed>>, answers: array<array-key, mixed>}>
@@ -56,8 +58,14 @@ final readonly class CalibrationJob
         $after = '';
         while (true) {
             $rows = $this->db->all(
-                "SELECT id, created_at, finished_at, questions, answers FROM test_sessions
-                 WHERE status = 'finished' AND finished_at IS NOT NULL AND id > ? ORDER BY id LIMIT " . self::PAGE,
+                "SELECT s.id, s.created_at, s.finished_at, s.questions, s.answers FROM test_sessions s
+                 WHERE s.status = 'finished' AND s.finished_at IS NOT NULL AND s.id > ?
+                   AND NOT EXISTS (
+                       SELECT 1 FROM test_sessions o
+                       WHERE o.profile_id = s.profile_id AND o.status = 'finished' AND o.finished_at IS NOT NULL
+                         AND (o.finished_at < s.finished_at OR (o.finished_at = s.finished_at AND o.id < s.id))
+                   )
+                 ORDER BY s.id LIMIT " . self::PAGE,
                 [$after],
             );
             foreach ($rows as $row) {

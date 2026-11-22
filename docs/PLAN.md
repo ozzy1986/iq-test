@@ -161,7 +161,16 @@ api.php → Router → Middleware (заголовки, лимит тела, ли
 | Статика | PHPStan max, TypeScript strict | — |
 
 Локально: MySQL `D:\tools\mysql8`, `php -S` с dev-роутером из `tools/` (имитирует `.htaccess`), Vite проксирует `/api`.
-Cron на хостинге запускается через `/opt/php8.5/bin/php` (просто `php` в консоли — это 8.2).
+Cron на хостинге запускается через `/opt/php8.5/bin/php` (просто `php` в консоли — это 8.2). Строки cron (проект `/home/c/cv55478/iq.ozzy1986.com`):
+
+```
+17 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/calibrate.php
+43 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/cleanup.php
+```
+
+`cleanup.php` удаляет начатые прохождения без платежей старше 7 дней, законченные прохождения профилей без платежей и подписки
+старше 180 дней и строки `rate_limits` старше 2 дней (пачками по 1000; сроки — константы `Iq\Maintenance\Cleanup`).
+Калибровка после чистки считает по прохождениям не старше 180 дней.
 
 ---
 

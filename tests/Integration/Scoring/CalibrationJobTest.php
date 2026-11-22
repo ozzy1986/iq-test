@@ -25,15 +25,15 @@ final class CalibrationJobTest extends TestCase
     }
 
     /** Одно задание на сессию: тип k:3:a, 5 вариантов, верный ответ 0. */
-    private function insertSession(int $n, bool $correct, int $seconds, string $status = 'finished'): void
+    private function insertSession(int $n, bool $correct, int $seconds, string $status = 'finished', ?int $profile = null, string $createdAt = '2026-01-01 10:00:00'): void
     {
-        $created = new DateTimeImmutable('2026-01-01 10:00:00', new \DateTimeZone('UTC'));
+        $created = new DateTimeImmutable($createdAt, new \DateTimeZone('UTC'));
         $questions = [['id' => 'q1', 'cat' => 'num', 'difficulty' => 3, 'kind' => 'k:3:a', 'correct' => 0, 'options' => ['1', '2', '3', '4', '5']]];
         $this->db->run(
             'INSERT INTO test_sessions (id, profile_id, created_at, finished_at, status, questions, answers) VALUES (?, ?, ?, ?, ?, ?, ?)',
             [
                 sprintf('%036d', $n),
-                sprintf('%036d', 1000 + $n),
+                sprintf('%036d', 1000 + ($profile ?? $n)),
                 Time::toDb($created),
                 Time::toDb($created->modify("+$seconds seconds")),
                 $status,
@@ -82,6 +82,34 @@ final class CalibrationJobTest extends TestCase
         // Решили 75% при угадывании 20% — задание легче экспертной сложности 0.
         self::assertLessThan(0.0, $rows['k:3:a']['difficulty']);
         self::assertSame(['k:3:a' => $rows['k:3:a']['difficulty']], $this->app->get(CalibrationRepository::class)->loadDifficulties());
+    }
+
+    /** Скрипт из одного браузера (один профиль) не должен сдвигать сложность: считается одно, первое прохождение. */
+    public function testOnlyTheFirstFinishedSessionOfAProfileCounts(): void
+    {
+        // Профиль 1: первое прохождение (по времени завершения) — верное; его id при этом больше, чем у остальных.
+        $this->insertSession(900, true, 600, profile: 1, createdAt: '2026-01-01 10:00:00');
+        for ($i = 1; $i <= 50; $i++) {
+            $this->insertSession($i, false, 600, profile: 1, createdAt: '2026-01-02 10:00:00');
+        }
+        // Незаконченное прохождение раньше не считается «первым законченным».
+        $this->insertSession(800, false, 600, 'started', profile: 2, createdAt: '2025-12-01 10:00:00');
+        $this->insertSession(801, true, 600, profile: 2, createdAt: '2026-01-03 10:00:00');
+        // Профиль 3 — ничья по времени завершения: берём меньший id, ровно одно.
+        $this->insertSession(701, true, 600, profile: 3);
+        $this->insertSession(702, false, 600, profile: 3);
+
+        // 30 других профилей по одному прохождению (20 верных): набирают минимум данных для калибровки.
+        for ($i = 200; $i < 230; $i++) {
+            $this->insertSession($i, $i < 220, 600);
+        }
+
+        $summary = $this->app->get(CalibrationJob::class)->run(120);
+
+        self::assertSame(33, $summary['finished']);
+        self::assertSame(33, $summary['counted']);
+        self::assertSame(33, $this->rows()['k:3:a']['responses']);
+        self::assertEqualsWithDelta(23 / 33, $this->rows()['k:3:a']['pass_rate'], 1e-3);
     }
 
     public function testSecondRunUpdatesRowsInsteadOfFailing(): void
