@@ -13,7 +13,7 @@ final readonly class SecurityHeaders
     private const array COMMON = [
         'X-Content-Type-Options' => 'nosniff',
         'Referrer-Policy' => 'strict-origin-when-cross-origin',
-        'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+        'Permissions-Policy' => 'camera=(), microphone=(), geolocation=(), payment=(), usb=()', // interest-cohort убран: Chrome его не знает и пишет предупреждение в консоль
         'Cross-Origin-Opener-Policy' => 'same-origin',
         'X-Frame-Options' => 'DENY',
     ];

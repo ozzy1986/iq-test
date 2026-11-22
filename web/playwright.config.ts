@@ -17,6 +17,7 @@ const env = {
 
 export default defineConfig({
   testDir: 'e2e',
+  testIgnore: 'prod.spec.ts', // боевая сборка проверяется отдельным конфигом
   timeout: 120_000,
   workers: 1,
   reporter: 'list',

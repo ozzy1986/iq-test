@@ -37,6 +37,9 @@ async function answerFrom(page: Page, first: number, shots?: string) {
 }
 
 test('воронка: тест → paywall → оплата → результат → повторное прохождение', async ({ page }) => {
+  // Обычное прохождение не упирается в лимиты частоты и не получает 5xx.
+  const bad: string[] = []
+  page.on('response', (r) => { if (r.url().includes('/api/') && (r.status() === 429 || r.status() >= 500)) bad.push(`${r.status()} ${r.url()}`) })
   await page.goto('/')
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Узнайте свой IQ')
   await expect(page.getByText('7 дней за 29 ₽, затем 399 ₽ в месяц')).toBeVisible() // обе цены названы до старта
@@ -115,6 +118,21 @@ test('воронка: тест → paywall → оплата → результа
   await expect(page.locator('.iq')).toBeVisible({ timeout: 15_000 })
   await expect(page.locator('.history li')).toHaveCount(2)
   await shot(page, 'result-second-attempt')
+  expect(bad).toEqual([])
+})
+
+test('отклонённый платёж показывает ошибку и не открывает результат', async ({ page }) => {
+  // Мок-провайдер всегда успешен, поэтому отказ подставляем на уровне сети — ответом по контракту (402).
+  await page.route('**/api/sessions/*/checkout', (route) =>
+    route.fulfill({ status: 402, contentType: 'application/json', body: JSON.stringify({ detail: 'Платёж не прошёл. Попробуйте ещё раз.' }) }))
+  await startTest(page)
+  await answerFrom(page, 1)
+  await expect(page.getByRole('heading', { name: 'Ваш отчёт готов' })).toBeVisible({ timeout: 15_000 })
+  await page.getByRole('button', { name: /Открыть результат/ }).click()
+  await page.locator('#email').fill('buyer@example.com')
+  await page.getByRole('button', { name: /Оплатить/ }).click()
+  await expect(page.getByRole('alert')).toHaveText('Платёж не прошёл. Попробуйте ещё раз.')
+  await expect(page.locator('.iq')).toHaveCount(0)
 })
 
 test('ответ с клавиатуры', async ({ page, isMobile }) => {
