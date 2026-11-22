@@ -28,10 +28,14 @@ final class Time
         return $t;
     }
 
-    /** ISO 8601 с часовым поясом, как отдавал Python: 2026-11-22T18:00:00.123000+00:00. */
+    /**
+     * ISO 8601 с часовым поясом, как datetime.isoformat() в Python: 2026-11-22T18:00:00.123000+00:00,
+     * а при нулевых микросекундах — без дробной части: 2026-11-22T18:00:00+00:00.
+     */
     public static function toIso(DateTimeInterface $t): string
     {
-        return DateTimeImmutable::createFromInterface($t)->setTimezone(self::utc())->format('Y-m-d\TH:i:s.uP');
+        $utc = DateTimeImmutable::createFromInterface($t)->setTimezone(self::utc());
+        return $utc->format($utc->format('u') === '000000' ? 'Y-m-d\TH:i:sP' : 'Y-m-d\TH:i:s.uP');
     }
 
     private static function utc(): DateTimeZone

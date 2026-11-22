@@ -14,6 +14,8 @@ final class Container
     private array $factories = [];
     /** @var array<string, object> */
     private array $instances = [];
+    /** @var array<string, true> подменённые через instance(): их сброс не трогает */
+    private array $explicit = [];
 
     /**
      * @template T of object
@@ -23,11 +25,13 @@ final class Container
     public function set(string $id, \Closure $factory): void
     {
         $this->factories[$id] = $factory;
-        unset($this->instances[$id]);
+        unset($this->instances[$id], $this->explicit[$id]);
     }
 
     /**
      * Подменяет готовый экземпляр (для тестов: замороженные часы, фиктивный провайдер оплаты).
+     * Уже собранные фабриками сервисы сбрасываются: они могли захватить прежнюю зависимость
+     * (Billing — провайдера, AccessPolicy — часы) и при следующем обращении собираются заново.
      *
      * @template T of object
      * @param class-string<T> $id
@@ -35,6 +39,8 @@ final class Container
      */
     public function instance(string $id, object $instance): void
     {
+        $this->explicit[$id] = true;
+        $this->instances = array_intersect_key($this->instances, $this->explicit);
         $this->instances[$id] = $instance;
     }
 
