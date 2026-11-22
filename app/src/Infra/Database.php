@@ -74,6 +74,22 @@ final class Database
         return $this->run($sql, $params)->fetchAll();
     }
 
+    /**
+     * Имя для GET_LOCK. Такие имена общие для всего сервера MySQL — на виртуальном хостинге это и
+     * соседние сайты, и другие копии приложения (тестовая база рядом с боевой). Приставка из имени базы
+     * разводит их: «iq:» + 8 hex-символов sha1(имя базы) + «:» + $name.
+     *
+     * @throws \LengthException если имя длиннее 64 символов (предел MySQL)
+     */
+    public function lockName(string $name): string
+    {
+        $full = 'iq:' . substr(sha1($this->cfg['name']), 0, 8) . ':' . $name;
+        if (strlen($full) > 64) {
+            throw new \LengthException("Имя блокировки длиннее 64 символов: $full");
+        }
+        return $full;
+    }
+
     public function lastInsertId(): int
     {
         return (int) $this->pdo()->lastInsertId();

@@ -54,7 +54,7 @@ final class KernelTest extends TestCase
         self::assertSame(['calibrations', 'events', 'payments', 'rate_limits', 'schema_migrations', 'subscriptions', 'test_sessions'], $tables);
 
         $this->app->get(Migrator::class)->ensureUpToDate();  // второй прогон ничего не ломает
-        self::assertSame(['v' => 1], $db->one('SELECT MAX(version) AS v FROM schema_migrations'));
+        self::assertSame(['v' => 2], $db->one('SELECT MAX(version) AS v FROM schema_migrations'));  // номер последнего файла в app/migrations
     }
 
     public function testDatabaseSessionIsUtc(): void

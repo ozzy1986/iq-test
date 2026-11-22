@@ -22,6 +22,7 @@ if (count($args) !== 6) {
 [, $session, $profile, $key, $log, $startAt] = $args;
 
 $c->instance(PaymentProvider::class, new SlowRecordingProvider($log, 300_000));
+// Почта — своя у каждого профиля: один пробный на почту, а тест про разные профили, а не про почту.
 $billing = $c->get(Billing::class);
 $c->get(Database::class)->pdo();  // соединение открываем заранее, чтобы старт был действительно одновременным
 
@@ -31,7 +32,7 @@ while (microtime(true) < (float) $startAt) {
 }
 
 try {
-    $result = $billing->checkout($session, $profile, 'race@example.ru', $key);
+    $result = $billing->checkout($session, $profile, 'race-' . substr($profile, 0, 8) . '@example.ru', $key);
     echo json_encode(['charged' => $result->charged], JSON_THROW_ON_ERROR);
 } catch (Throwable $e) {
     echo json_encode(['error' => $e::class . ': ' . $e->getMessage()], JSON_THROW_ON_ERROR);

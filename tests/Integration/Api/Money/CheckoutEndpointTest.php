@@ -4,9 +4,13 @@ declare(strict_types=1);
 
 namespace Iq\Tests\Integration\Api\Money;
 
+use Iq\Billing\AccessPolicy;
 use Iq\Billing\Billing;
-use Iq\Billing\Charge;
-use Iq\Billing\PaymentProvider;
+use Iq\Billing\PaymentListener;
+use Iq\Billing\PaymentRepository;
+use Iq\Billing\SubscriptionRepository;
+use Iq\Infra\Clock;
+use Iq\Infra\Database;
 use Iq\Infra\Uuid;
 use Iq\Tests\Integration\Billing\Fixtures;
 
@@ -49,7 +53,7 @@ final class CheckoutEndpointTest extends MoneyTestCase
         self::assertSame([], $this->paymentRows($id));
 
         $other = Fixtures::secondConnection($this->app);
-        $free = $other->one('SELECT IS_FREE_LOCK(?) AS f', [Billing::lockName($this->profileOf($id))]);
+        $free = $other->one('SELECT IS_FREE_LOCK(?) AS f', [$this->app->get(Billing::class)->profileLock($this->profileOf($id))]);
         self::assertSame(1, $free['f'] ?? null, 'блокировка профиля отпущена');
     }
 
@@ -174,41 +178,145 @@ final class CheckoutEndpointTest extends MoneyTestCase
         self::assertSame(200, $this->checkout($id)->status);
     }
 
-    public function testProviderFailureLeavesNoPartialState(): void
+    /**
+     * Провайдер недоступен: 500, но попытка уже записана (pending) — подписки, почты и события нет.
+     * Повтор проводит её с тем же ключом и той же суммой.
+     */
+    public function testProviderDownLeavesOnlyAPendingAttemptAndRetryCompletesIt(): void
     {
         $id = $this->finishedInDb();
         $profile = $this->profileOf($id);
-        $this->app->instance(PaymentProvider::class, new class implements PaymentProvider {
-            public function charge(int $amount, string $currency, string $email, string $reference, string $idempotencyKey): Charge
-            {
-                throw new \RuntimeException('provider is down');
-            }
-        });
+        $this->provider->failBeforeNextCharge = true;
 
         $this->assertError($this->checkout($id), 500, 'Внутренняя ошибка. Попробуйте ещё раз.');
-        self::assertSame([], $this->paymentRows($id));
+        $rows = $this->paymentRows($id);
+        self::assertSame(['pending'], array_column($rows, 'status'));
+        self::assertSame([2900], array_column($rows, 'amount'));
         self::assertSame(0, $this->subscriptionCount($profile));
         self::assertNull($this->storedEmail($id));
         self::assertSame(0, $this->eventCount('payment_success', $id));
+
+        self::assertSame(200, $this->checkout($id)->status);
+        self::assertCount(1, $this->provider->calls);
+        self::assertSame(array_column($rows, 'idempotency_key'), [$this->provider->calls[0]['key']]);
+        self::assertSame(['succeeded'], array_column($this->paymentRows($id), 'status'));
+        self::assertSame(1, $this->eventCount('payment_success', $id));
     }
 
     /**
-     * Ответ провайдера потерян (таймаут): деньги, возможно, уже списаны, а транзакция у нас откатилась.
-     * Повтор должен прийти к провайдеру с ТЕМ ЖЕ ключом идемпотентности — тогда провайдер вернёт
-     * прежний платёж, а не спишет второй раз. Новый случайный ключ на каждый запрос — двойное списание.
+     * Ответ провайдера потерян (таймаут): деньги, возможно, уже списаны. Платёж записан до списания
+     * (pending), поэтому повтор не списывает заново, а спрашивает у провайдера исход по ключу и доводит его.
      */
-    public function testRetryAfterLostProviderAnswerReusesTheIdempotencyKey(): void
+    public function testRetryAfterLostProviderAnswerSettlesWithoutSecondCharge(): void
     {
         $id = $this->finishedInDb();
         $this->provider->loseNextAnswer = true;
         $this->assertError($this->checkout($id), 500, 'Внутренняя ошибка. Попробуйте ещё раз.');
+        self::assertSame(['pending'], array_column($this->paymentRows($id), 'status'));
+
+        $state = $this->decode($this->checkout($id));
+        self::assertTrue(self::boolAt($state, 'access'));
+        self::assertSame('buyer@example.com', $state['email']);
+        self::assertCount(1, $this->provider->calls, 'второго списания нет');
+        self::assertSame([$this->provider->calls[0]['key']], $this->provider->statusCalls);
+        self::assertSame([$this->provider->calls[0]['key']], array_column($this->paymentRows($id), 'idempotency_key'));
+        self::assertSame(['succeeded'], array_column($this->paymentRows($id), 'status'));
+        self::assertSame(1, $this->eventCount('payment_success', $id));
+    }
+
+    /** Блокировку профиля держит параллельная оплата дольше, чем мы готовы ждать: 503 с Retry-After, без списания. */
+    public function testProfileLockTimeoutIs503WithRetryAfter(): void
+    {
+        $id = $this->finishedInDb();
+        $c = $this->app;
+        $c->instance(Billing::class, new Billing(
+            $c->get(Database::class),
+            $c->get(SubscriptionRepository::class),
+            $c->get(PaymentRepository::class),
+            $c->get(AccessPolicy::class),
+            $this->provider,
+            $c->get(Clock::class),
+            $c->get(PaymentListener::class),
+            lockTimeoutSec: 1,
+        ));
+        $other = Fixtures::secondConnection($c);
+        $lock = $c->get(Billing::class)->profileLock($this->profileOf($id));
+        self::assertSame(1, $other->one('SELECT GET_LOCK(?, 0) AS got', [$lock])['got'] ?? null);
+
+        $res = $this->checkout($id);
+        $this->assertError($res, 503, 'Платёж уже обрабатывается. Попробуйте через минуту.');
+        self::assertSame('10', self::header($res, 'Retry-After'));
+        self::assertSame([], $this->provider->calls);
         self::assertSame([], $this->paymentRows($id));
 
+        $other->run('SELECT RELEASE_LOCK(?)', [$lock]);
         self::assertSame(200, $this->checkout($id)->status);
-        self::assertCount(2, $this->provider->calls);
-        self::assertSame($this->provider->calls[0]['key'], $this->provider->calls[1]['key']);
-        self::assertSame($this->provider->calls[0]['amount'], $this->provider->calls[1]['amount']);
-        self::assertSame([$this->provider->calls[0]['key']], array_column($this->paymentRows($id), 'idempotency_key'));
+    }
+
+    /**
+     * Один пробный на почту: новая cookie (новый профиль) с той же почтой видит в SessionState пробный,
+     * но заплатить 29 ₽ ещё раз нельзя. Молча списать 399 ₽ тоже нельзя — 409 с новой ценой, без списания;
+     * подтверждение — тот же запрос с expected_amount = новой цене.
+     */
+    public function testSecondTrialForTheSameEmailIs409WithTheFullPriceOffer(): void
+    {
+        self::assertSame(200, $this->checkout($this->finishedInDb(), 'Same@Example.com')->status);
+
+        $id = $this->finishedInDb();   // другой браузер — другой профиль
+        self::assertSame(self::TRIAL_OFFER, $this->state($id)['offer'], 'о почте SessionState ещё не знает');
+
+        $res = $this->checkout($id, 'same@example.com');
+        self::assertSame(409, $res->status);
+        self::assertSame(['detail' => 'Цена изменилась', 'offer' => self::FULL_OFFER], $this->decode($res));
+        $res = $this->send('POST', "/api/sessions/$id/checkout", ['email' => 'same@example.com', 'expected_amount' => 2900]);
+        self::assertSame(['detail' => 'Цена изменилась', 'offer' => self::FULL_OFFER], $this->decode($res));
+        self::assertCount(1, $this->provider->calls);
+        self::assertSame([], $this->paymentRows($id));
+        self::assertSame(0, $this->subscriptionCount($this->profileOf($id)));
+
+        $res = $this->send('POST', "/api/sessions/$id/checkout", ['email' => 'same@example.com', 'expected_amount' => 39900]);
+        self::assertSame(200, $res->status);
+        $sub = self::arrAt($this->decode($res), 'subscription');
+        self::assertFalse($sub['trial']);
+        self::assertSame([2900, 39900], array_column($this->provider->calls, 'amount'));
+        self::assertSame([39900], array_column($this->paymentRows($id), 'amount'));
+    }
+
+    public function testExpectedAmountEqualToTheOfferCharges(): void
+    {
+        $id = $this->finishedInDb();
+        $res = $this->send('POST', "/api/sessions/$id/checkout", ['email' => 'buyer@example.com', 'expected_amount' => 2900]);
+        self::assertSame(200, $res->status);
+        self::assertSame([2900], array_column($this->paymentRows($id), 'amount'));
+    }
+
+    public function testExpectedAmountDifferentFromTheOfferIs409(): void
+    {
+        $id = $this->finishedInDb();
+        $res = $this->send('POST', "/api/sessions/$id/checkout", ['email' => 'buyer@example.com', 'expected_amount' => 39900]);
+        self::assertSame(409, $res->status);
+        self::assertSame(['detail' => 'Цена изменилась', 'offer' => self::TRIAL_OFFER], $this->decode($res));
+        self::assertSame([], $this->provider->calls);
+    }
+
+    public function testMalformedExpectedAmountIs422(): void
+    {
+        $id = $this->finishedInDb();
+        foreach (['2900', 29.5, 0, -1, true, 10_000_001] as $bad) {
+            $res = $this->send('POST', "/api/sessions/$id/checkout", ['email' => 'buyer@example.com', 'expected_amount' => $bad]);
+            $this->assertError($res, 422, 'Поле expected_amount: ожидалось целое от 1 до 10000000');
+        }
+        self::assertSame(200, $this->send('POST', "/api/sessions/$id/checkout", ['email' => 'buyer@example.com', 'expected_amount' => null])->status);
+    }
+
+    /** Повторный клик, когда доступ уже есть, — 200 без списания, даже если expected_amount устарел. */
+    public function testExpectedAmountIsIgnoredWhenAccessAlreadyExists(): void
+    {
+        $id = $this->finishedInDb();
+        self::assertSame(200, $this->checkout($id)->status);
+        $res = $this->send('POST', "/api/sessions/$id/checkout", ['email' => 'buyer@example.com', 'expected_amount' => 39900]);
+        self::assertSame(200, $res->status);
+        self::assertCount(1, $this->provider->calls);
     }
 
     /** Продление после пробного периода — новая попытка оплаты, ключ не совпадает с первой оплатой. */

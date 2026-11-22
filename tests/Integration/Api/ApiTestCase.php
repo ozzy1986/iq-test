@@ -153,9 +153,19 @@ abstract class ApiTestCase extends TestCase
             {
             }
 
+            public function name(): string
+            {
+                return 'mock';
+            }
+
             public function charge(int $amount, string $currency, string $email, string $reference, string $idempotencyKey): Charge
             {
                 return new Charge('mock', $this->succeeds, null);
+            }
+
+            public function status(string $idempotencyKey): ?Charge
+            {
+                return null;
             }
         });
     }
