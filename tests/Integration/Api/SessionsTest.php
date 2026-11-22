@@ -64,7 +64,7 @@ final class SessionsTest extends ApiTestCase
             array_column($questions, 'id'),
         );
         foreach ($questions as $question) {
-            self::assertContains($question['category'], array_keys(self::CATEGORY_TITLES));
+            self::assertContains($question['category'], array_values(self::CATEGORY_TITLES));
         }
     }
 

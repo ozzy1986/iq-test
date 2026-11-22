@@ -12,7 +12,7 @@
 | 411 `Нужен заголовок Content-Length` | POST/PUT с `Transfer-Encoding` без `Content-Length` |
 | 413 `Слишком большой запрос` | тело > 4096 байт или некорректный `Content-Length` |
 | 422 | тело не JSON или не проходит валидацию (текст — по-русски) |
-| 429 `Слишком много запросов. Попробуйте через минуту.` | превышен лимит частоты; заголовок `Retry-After: 60` |
+| 429 `Слишком много запросов. Попробуйте через минуту.` | превышен лимит частоты; заголовок `Retry-After` — секунды до конца текущей минуты (1..60) |
 | 500 `Внутренняя ошибка. Попробуйте ещё раз.` | всё непредвиденное (подробности — только в логе) |
 
 Лимиты частоты — запросов в минуту на один адрес: `create` 12, `answer` 240, `lead` 10, `checkout` 10, `events` 60.
@@ -29,7 +29,7 @@ Fig = { shape: "circle"|"square"|"triangle"|"diamond"|"cross"|"arrow",
         count: int, fill: "solid"|"none"|"light", rot: int, size: number }   // size: 0.5 | 0.75 | 1
 Option   = { text: string } | { fig: Fig }          // text у числовых — строка с числом
 Question = { id: "q1".."q30", prompt: string, series?: string,
-             figure?: { cols: int, cells: (Fig|null)[] }, options: Option[], category: string }
+             figure?: { cols: int, cells: (Fig|null)[] }, options: Option[], category: string }   // category — название категории («Логические выводы»), не ключ
              // НЕТ полей correct, explain, kind, cat, difficulty — они только на сервере
 
 Subscription = { trial: bool, plan: "monthly", status: "active"|"canceled",
