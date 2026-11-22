@@ -1,0 +1,127 @@
+# Контракт API (v1, перенос 1:1 с Python)
+
+Все ответы — JSON в UTF-8. Ошибка всегда имеет вид `{"detail": "<текст для человека>"}`.
+Даты — ISO 8601 в UTC с часовым поясом (`2026-11-22T18:00:00+00:00`). Суммы — целые копейки.
+Идентификаторы прохождения и профиля — UUIDv4 в нижнем регистре.
+
+Общие ошибки любого эндпоинта:
+
+| Код | Когда |
+|---|---|
+| 404 `Тест не найден` | `{id}` не UUIDv4 или прохождения нет |
+| 411 `Нужен заголовок Content-Length` | POST/PUT с `Transfer-Encoding` без `Content-Length` |
+| 413 `Слишком большой запрос` | тело > 4096 байт или некорректный `Content-Length` |
+| 422 | тело не JSON или не проходит валидацию (текст — по-русски) |
+| 429 `Слишком много запросов. Попробуйте через минуту.` | превышен лимит частоты; заголовок `Retry-After: 60` |
+| 500 `Внутренняя ошибка. Попробуйте ещё раз.` | всё непредвиденное (подробности — только в логе) |
+
+Лимиты частоты — запросов в минуту на один адрес: `create` 12, `answer` 240, `lead` 10, `checkout` 10, `events` 60.
+
+---
+
+## Типы
+
+```ts
+Plan = { id: "monthly", title: "Подписка", currency: "RUB",
+         trial_amount: 2900, trial_days: 7, amount: 39900, period_days: 30 }
+
+Fig = { shape: "circle"|"square"|"triangle"|"diamond"|"cross"|"arrow",
+        count: int, fill: "solid"|"none"|"light", rot: int, size: number }   // size: 0.5 | 0.75 | 1
+Option   = { text: string } | { fig: Fig }          // text у числовых — строка с числом
+Question = { id: "q1".."q30", prompt: string, series?: string,
+             figure?: { cols: int, cells: (Fig|null)[] }, options: Option[], category: string }
+             // НЕТ полей correct, explain, kind, cat, difficulty — они только на сервере
+
+Subscription = { trial: bool, plan: "monthly", status: "active"|"canceled",
+                 started_at: iso, current_period_end: iso, active: bool }
+   // trial = (current_period_end − started_at) < trial_days + 1 день
+   // active = current_period_end > сейчас (отменённая работает до конца периода)
+
+SessionState = {
+  id, profile_id, status: "started"|"finished",
+  questions: Question[], answers: { [question_id]: int },
+  plan: Plan,
+  offer: { trial: bool, amount: int, days: int },  // подписки не было → пробный; была → полная цена
+  subscription: Subscription | null,
+  access: bool,                                    // = subscription?.active
+  email: string|null, lead_email: string|null,
+  preview?: { duration_sec, answered, total, categories: string[4] }   // только если finished
+}
+```
+
+Категории (порядок важен): `pattern` «Визуальные паттерны», `num` «Числовые закономерности»,
+`logic` «Логические выводы», `verbal` «Вербальная логика».
+
+---
+
+## Эндпоинты
+
+### `GET /api/health` → 200 `{"status": "ok"}`
+Проверяет соединение с БД. При недоступной БД — 503 `{"detail": "БД недоступна"}`.
+
+### `GET /api/plan` → 200 `{ plan: Plan, questions: 30, minutes: 15 }`
+
+### `POST /api/sessions` → 201 `SessionState`
+Тело (необязательно): `{ "profile_id": uuid|null }`. Невалидный или отсутствующий профиль → новый UUID.
+Создаёт прохождение с новыми 30 заданиями, пишет событие `quiz_start`. Лимит `create`.
+
+### `GET /api/sessions/{id}` → 200 `SessionState`
+
+### `PUT /api/sessions/{id}/answers/{question_id}` → 200 `{ answered: int, total: 30 }`
+Тело: `{ "option": int 0..9 }`. Ответ можно менять сколько угодно, пока тест не завершён. Лимит `answer`.
+- 422 `Нет такого вопроса или варианта` — нет вопроса или `option` ≥ числа вариантов
+- 409 `Тест уже завершён`
+
+### `POST /api/sessions/{id}/finish` → 200 `SessionState`
+Идемпотентно. Считает результат (IRT с откалиброванными сложностями), пишет `quiz_finish`.
+Сам результат в ответе НЕ возвращается — он за paywall.
+- 409 `Ответьте на все вопросы`
+
+### `POST /api/sessions/{id}/lead` → 200 `SessionState`
+Тело: `{ "email": string ≤ 254 }`. Почта: trim + lower, `^[^@\s]+@[^@\s]+\.[^@\s]{2,}$`. Лимит `lead`.
+Пишет `lead_captured`, только если почта изменилась.
+- 422 `Проверьте адрес почты`
+- 409 `Сначала завершите тест`
+
+### `POST /api/sessions/{id}/checkout` → 200 `SessionState`
+Тело: `{ "email": string }`. Лимит `checkout`. Под блокировкой строки прохождения:
+если доступа нет — списывает `offer.amount` через провайдера, записывает платёж (и неудачный тоже),
+создаёт или возобновляет подписку профиля на `offer.days`, сохраняет `email`, пишет `payment_success`.
+Если доступ уже есть — ничего не списывает (повторный клик безопасен).
+- 422 `Проверьте адрес почты`
+- 409 `Сначала завершите тест`
+- 402 `Платёж не прошёл. Попробуйте ещё раз.`
+
+### `POST /api/sessions/{id}/subscription/cancel` → 200 `SessionState`
+Идемпотентно. `active → canceled`, `canceled_at = сейчас`, событие `subscription_cancel`. Доступ — до конца периода.
+- 404 `Подписки нет`
+
+### `GET /api/sessions/{id}/result` → 200 `Result`
+- 409 `Тест ещё не завершён`
+- 402 `Результат доступен по подписке`
+
+Пишет событие `result_view`.
+
+```ts
+Result = {
+  iq: int, margin: int, percentile: int (1..99),
+  level: { title, text },
+  correct: int, total: 30, duration_sec: int,
+  breakdown: { key, title, correct, total }[4],          // порядок категорий как выше
+  insights: string[],
+  review: { n, category, difficulty, prompt, series: string|null, figure: object|null,
+            your: Option|null, right: Option, is_correct: bool, explain: string }[30],
+  history: { id, finished_at: iso, iq, current: bool }[],  // все завершённые прохождения профиля по finished_at
+  subscription: Subscription
+}
+```
+
+### `POST /api/events` → 204
+Тело: `{ "name": string ≤ 32, "session_id"?: uuid|null }`. Записываются только
+`landing_view`, `paywall_view`, `checkout_view`; остальное молча игнорируется (всё равно 204). Лимит `events`.
+
+---
+
+## Серверные события воронки
+`quiz_start`, `quiz_finish`, `lead_captured`, `payment_success`, `subscription_cancel`, `result_view`
++ клиентские выше.

@@ -1,0 +1,19 @@
+<?php
+// Роутер для встроенного сервера PHP — повторяет правила public_html/.htaccess:
+//   php -S 127.0.0.1:8130 -t public_html tools/dev-router.php
+// /api/* → api.php; существующий файл в public_html → отдаётся как есть; всё остальное → index.php.
+declare(strict_types=1);
+
+$public = dirname(__DIR__) . '/public_html';
+$path = parse_url(is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
+$path = is_string($path) ? $path : '/';
+
+if (str_starts_with($path, '/api/') || $path === '/api') {
+    require $public . '/api.php';
+    return true;
+}
+if ($path !== '/' && is_file($public . $path) && !str_ends_with($path, '.php')) {
+    return false;
+}
+require $public . '/index.php';
+return true;
