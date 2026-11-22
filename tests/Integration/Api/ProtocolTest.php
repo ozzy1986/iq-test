@@ -91,7 +91,10 @@ final class ProtocolTest extends ApiTestCase
 
         $res = $this->send('POST', '/api/sessions', null, $ip);
         $this->assertError($res, 429, self::RATE_LIMITED);
-        self::assertSame('60', self::header($res, 'Retry-After'));
+        // Секунды до конца текущего окна (1..60), как в Python-версии.
+        $retry = (int) self::header($res, 'Retry-After');
+        self::assertGreaterThanOrEqual(1, $retry);
+        self::assertLessThanOrEqual(60, $retry);
         self::assertSame(429, $this->send('POST', '/api/sessions', null, $ip)->status);
     }
 
