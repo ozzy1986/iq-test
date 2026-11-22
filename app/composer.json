@@ -1,0 +1,22 @@
+{
+    "name": "ozzy1986/iq-test",
+    "description": "IQ-тест: API и страницы (PHP 8.5 + MySQL 8)",
+    "type": "project",
+    "license": "proprietary",
+    "require": {
+        "php": ">=8.5",
+        "ext-pdo": "*",
+        "ext-pdo_mysql": "*",
+        "ext-mbstring": "*",
+        "ext-json": "*"
+    },
+    "autoload": {
+        "psr-4": { "Iq\\": "src/" }
+    },
+    "config": {
+        "optimize-autoloader": true,
+        "classmap-authoritative": false,
+        "sort-packages": true,
+        "platform-check": true
+    }
+}
