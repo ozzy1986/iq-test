@@ -27,17 +27,23 @@ abstract class MoneyTestCase extends ApiTestCase
         $this->app->instance(PaymentProvider::class, $this->provider);
     }
 
+    /** Завершённое прохождение в базе; дальше запросы идут от браузера его владельца. */
     protected function finishedInDb(?string $profileId = null): string
     {
-        return Fixtures::finishedSession($this->db(), $profileId ?? Uuid::v4());
+        $profileId ??= Uuid::v4();
+        $this->actAs($profileId);
+        return Fixtures::finishedSession($this->db(), $profileId);
     }
 
+    /** Начатое прохождение в базе; дальше запросы идут от браузера его владельца. */
     protected function startedInDb(?string $profileId = null): string
     {
+        $profileId ??= Uuid::v4();
+        $this->actAs($profileId);
         $id = Uuid::v4();
         $this->db()->run(
             "INSERT INTO test_sessions (id, profile_id, created_at, status, questions, answers) VALUES (?, ?, ?, 'started', '[]', '{}')",
-            [$id, $profileId ?? Uuid::v4(), Time::toDb(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))],
+            [$id, $profileId, Time::toDb(new \DateTimeImmutable('now', new \DateTimeZone('UTC')))],
         );
         return $id;
     }

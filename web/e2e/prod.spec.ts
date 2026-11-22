@@ -29,8 +29,9 @@ test('сборка: CSP без нарушений, ассеты грузятся
 
   await page.locator('main').getByRole('button', { name: 'Начать тест' }).first().click()
   await expect(page.getByText('Вопрос 1 из 30')).toBeVisible()
-  await page.reload() // глубокая ссылка отдаётся через index.php
+  await page.reload() // глубокая ссылка отдаётся через index.php; прохождение открывается по cookie профиля
   await expect(page.getByText('Вопрос 1 из 30')).toBeVisible()
+  expect((await page.context().cookies()).some((c) => c.name === 'iq_p' && c.httpOnly)).toBe(true)
 
   expect(await page.evaluate(() => (window as unknown as Win).__csp)).toEqual([])
   expect(problems).toEqual([])

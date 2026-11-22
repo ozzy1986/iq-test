@@ -9,6 +9,7 @@ use Iq\Billing\AccessPolicy;
 use Iq\Http\HttpError;
 use Iq\Http\Request;
 use Iq\Http\Response;
+use Iq\Identity\Identity;
 use Iq\Infra\Clock;
 use Iq\Infra\Database;
 use Iq\Infra\Uuid;
@@ -40,10 +41,14 @@ final readonly class SessionController
 
     public function create(Request $request): Response
     {
-        $profile = $request->json()['profile_id'] ?? null;
+        // Тело по-прежнему разбирается (некорректный JSON — 422), но profile_id из него не берётся:
+        // профиль выдаёт сервер в подписанной cookie (IdentityMiddleware, опция маршрута 'profile' => 'issue').
+        $request->json();
+        $identity = $request->attribute(Identity::class)
+            ?? throw new \LogicException('POST /api/sessions без профиля: нужна опция маршрута profile => issue');
         $session = new TestSession(
             id: Uuid::v4(),
-            profileId: is_string($profile) && Uuid::isValid($profile) ? $profile : Uuid::v4(),
+            profileId: $identity->profileId,
             createdAt: $this->clock->now(),
             status: SessionStatus::Started,
             questions: Generator::build(Rng::freshSeed()),
@@ -59,7 +64,7 @@ final readonly class SessionController
     /** @return array<string, mixed> */
     public function show(Request $request): array
     {
-        return $this->state($this->lookup->get($request->param('id')));
+        return $this->state($this->lookup->forRequest($request));
     }
 
     /** @return array{answered: int, total: int} */
@@ -67,7 +72,7 @@ final readonly class SessionController
     {
         $option = Input::intInRange($request->json(), 'option', 0, 9);
         return $this->db->transaction(function () use ($request, $option): array {
-            $session = $this->lookup->get($request->param('id'), forUpdate: true);
+            $session = $this->lookup->forRequest($request, forUpdate: true);
             $question = $session->question($request->param('question_id'));
             if ($question === null || $option >= count($question['options'])) {
                 throw HttpError::unprocessable('Нет такого вопроса или варианта');
@@ -84,12 +89,11 @@ final readonly class SessionController
     /** @return array<string, mixed> */
     public function finish(Request $request): array
     {
-        $id = $request->param('id');
-        return $this->db->transaction(function () use ($id): array {
-            $session = $this->lookup->get($id, forUpdate: true);
+        return $this->db->transaction(function () use ($request): array {
+            $session = $this->lookup->forRequest($request, forUpdate: true);
             if (!$session->isFinished()) {
                 $this->complete($session);
-                $session = $this->lookup->get($id);
+                $session = $this->lookup->forRequest($request);
             }
             return $this->state($session);  // результата здесь нет — он за paywall
         });
@@ -100,14 +104,14 @@ final readonly class SessionController
     {
         $email = Email::normalize($request->json()['email'] ?? null);
         return $this->db->transaction(function () use ($request, $email): array {
-            $session = $this->lookup->get($request->param('id'), forUpdate: true);
+            $session = $this->lookup->forRequest($request, forUpdate: true);
             if (!$session->isFinished()) {
                 throw HttpError::conflict('Сначала завершите тест');
             }
             if ($session->leadEmail !== $email) {
                 $this->sessions->setLeadEmail($session->id, $email);
                 $this->events->track('lead_captured', $session->id);
-                $session = $this->lookup->get($session->id);
+                $session = $this->lookup->forRequest($request);
             }
             return $this->state($session);
         });

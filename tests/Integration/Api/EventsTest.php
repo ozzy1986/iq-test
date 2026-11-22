@@ -25,6 +25,22 @@ final class EventsTest extends ApiTestCase
         self::assertSame(1, $this->eventCount('paywall_view', $id));
     }
 
+    public function testEventIsNotLinkedToAnotherPersonsSession(): void
+    {
+        $id = self::idOf($this->createSession());
+
+        foreach (['другой браузер' => fn () => $this->createSession(), 'без cookie' => null] as $who => $setup) {
+            $this->newBrowser();
+            if ($setup !== null) {
+                $setup();
+            }
+            $res = $this->send('POST', '/api/events', ['name' => 'paywall_view', 'session_id' => $id]);
+            self::assertSame(204, $res->status, $who);
+        }
+        self::assertSame(0, $this->eventCount('paywall_view', $id), 'чужое прохождение к событию не привязано');
+        self::assertSame(2, $this->countRows("SELECT COUNT(*) AS n FROM events WHERE name = 'paywall_view' AND session_id IS NULL"));
+    }
+
     public function testOtherNamesAreSilentlyIgnoredWith204(): void
     {
         foreach (['quiz_start', 'quiz_finish', 'lead_captured', 'payment_success', 'subscription_cancel', 'result_view', 'anything'] as $name) {

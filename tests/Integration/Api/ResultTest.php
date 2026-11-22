@@ -76,16 +76,16 @@ final class ResultTest extends ApiTestCase
 
     public function testHistoryListsEveryFinishedAttemptOfTheProfileInOrder(): void
     {
+        // Все прохождения — из одного браузера, то есть одного профиля (cookie).
         $first = $this->paidSession(true);
-        $profile = self::strAt($first, 'profile_id');
         $firstId = self::idOf($first);
         $firstIq = self::intAt($this->decode($this->send('GET', "/api/sessions/$firstId/result")), 'iq');
 
-        $secondState = $this->finishedSession(false, $profile);
+        $secondState = $this->finishedSession(false);
         $secondId = self::idOf($secondState);
         self::assertTrue(self::boolAt($secondState, 'access'), 'подписка покрывает пересдачу: paywall не показывается');
 
-        $unfinished = self::idOf($this->createSession($profile));
+        $unfinished = self::idOf($this->createSession());
 
         $result = $this->decode($this->send('GET', "/api/sessions/$secondId/result"));
         $history = self::listAt($result, 'history');

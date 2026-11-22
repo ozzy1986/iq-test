@@ -63,7 +63,7 @@ final class CheckoutEndpointTest extends MoneyTestCase
         $state = $this->decode($res);
 
         self::assertSame($id, $state['id']);
-        self::assertSame($profile, $state['profile_id']);
+        self::assertArrayNotHasKey('profile_id', $state);
         self::assertSame('finished', $state['status']);
         self::assertTrue(self::boolAt($state, 'access'));
         self::assertSame('buyer@example.com', $state['email']);

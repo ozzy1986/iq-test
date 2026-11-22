@@ -34,7 +34,7 @@ export default function App() {
     setStartError('')
     try {
       const s = await api.create()
-      saved.remember(s)
+      saved.set(s.id)
       nav(`/t/${s.id}`)
     } catch (e) {
       setStartError((e as Error).message)
@@ -78,7 +78,7 @@ function Flow({ id, checkout, nav, start, starting }: FlowProps) {
   const [error, setError] = useState<ApiError | null>(null)
 
   useEffect(() => {
-    api.get(id).then((s) => { saved.remember(s); setState(s) }).catch((e: ApiError) => {
+    api.get(id).then((s) => { saved.set(s.id); setState(s) }).catch((e: ApiError) => {
       if (e.status === 404) saved.set(null)
       setError(e)
     })
@@ -89,7 +89,7 @@ function Flow({ id, checkout, nav, start, starting }: FlowProps) {
   }, [state, checkout, id, nav])
 
   if (error?.status === 404)
-    return <Status title="Тест не найден" text="Ссылка устарела или введена с ошибкой."
+    return <Status title="Тест не найден" text="Ссылка устарела, введена с ошибкой или тест начат в другом браузере."
       action={{ label: 'На главную', onClick: () => nav('/') }} />
   if (error)
     return <Status title="Не удалось загрузить тест" text={error.message}

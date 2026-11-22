@@ -23,7 +23,6 @@ final readonly class SessionView
         $billing = $this->access->view($subscription);
         $out = [
             'id' => $s->id,
-            'profile_id' => $s->profileId,
             'status' => $s->status->value,
             'questions' => Generator::publicQuestions($s->questions),
             'answers' => $s->answers === [] ? new \stdClass() : $s->answers,

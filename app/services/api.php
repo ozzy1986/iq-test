@@ -32,5 +32,5 @@ return static function (Container $c): void {
         $c->get(AccessPolicy::class),
         $c->get(EventLog::class),
     ));
-    $c->set(EventController::class, static fn (Container $c) => new EventController($c->get(EventLog::class)));
+    $c->set(EventController::class, static fn (Container $c) => new EventController($c->get(EventLog::class), $c->get(SessionLookup::class)));
 };

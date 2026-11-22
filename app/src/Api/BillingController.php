@@ -18,8 +18,8 @@ use Iq\Test\TestSessionRepository;
  * Оплата и отмена подписки из прохождения. Деньги, блокировки и транзакцию ведёт Billing;
  * здесь — разбор запроса, проверка прохождения под блокировкой его строки и ответ SessionState.
  *
- * Профиль берётся из прохождения, id прохождения — из адреса. Что прохождение принадлежит
- * именно этому браузеру, пока не проверяется (подписанная cookie профиля — задача 2.13).
+ * Прохождение отдаёт SessionLookup только владельцу (профиль из подписанной cookie),
+ * поэтому оплатить или отменить чужую подписку по ссылке /t/<id> нельзя.
  */
 final readonly class BillingController
 {
@@ -41,7 +41,7 @@ final readonly class BillingController
         // Почта — до поиска прохождения: так отвечала Python-версия (тело проверялось раньше обработчика).
         $email = Email::normalize($request->json()['email'] ?? null);
         // Без блокировки: нужен только профиль, а он у прохождения не меняется.
-        $session = $this->lookup->get($request->param('id'));
+        $session = $this->lookup->forRequest($request);
         $id = $session->id;
 
         $result = $this->billing->checkout(
@@ -51,9 +51,9 @@ final readonly class BillingController
             // Новый ключ на каждый запрос: повторный клик не спишет дважды, потому что Billing
             // под блокировкой профиля сперва видит уже открытый доступ.
             Uuid::v4(),
-            beforeCharge: function () use ($id): void {
+            beforeCharge: function () use ($request): void {
                 // Статус проверяем под блокировкой строки, в той же транзакции, что и списание.
-                if (!$this->lookup->get($id, forUpdate: true)->isFinished()) {
+                if (!$this->lookup->forRequest($request, forUpdate: true)->isFinished()) {
                     throw HttpError::conflict(self::NOT_FINISHED);
                 }
             },
@@ -63,13 +63,13 @@ final readonly class BillingController
             },
         );
 
-        return $this->view->state($this->lookup->get($id), $result->subscription);
+        return $this->view->state($this->lookup->forRequest($request), $result->subscription);
     }
 
     /** @return array<string, mixed> SessionState */
     public function cancel(Request $request): array
     {
-        $session = $this->lookup->get($request->param('id'));
+        $session = $this->lookup->forRequest($request);
         $subscription = $this->billing->cancel(
             $session->profileId,
             fn () => $this->events->track('subscription_cancel', $session->id),

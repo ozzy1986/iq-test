@@ -81,10 +81,10 @@ final class SubscriptionTest extends ApiTestCase
     public function testReturningUserPaysFullPriceAfterTrialWasUsed(): void
     {
         $clock = $this->freezeClock();
-        $profile = self::strAt($this->paidSession(true), 'profile_id');
+        $this->paidSession(true);
         $clock->advance('+8 days');
 
-        $second = $this->finishedSession(true, $profile);
+        $second = $this->finishedSession(true);  // тот же браузер — тот же профиль
         self::assertSame(self::FULL_OFFER, $second['offer']);
 
         $id = self::idOf($second);
@@ -100,8 +100,8 @@ final class SubscriptionTest extends ApiTestCase
 
     public function testTrialIsNotGrantedAgainToTheSameProfile(): void
     {
-        $profile = self::strAt($this->paidSession(true), 'profile_id');
-        $again = $this->finishedSession(true, $profile);
+        $this->paidSession(true);
+        $again = $this->finishedSession(true);
         self::assertSame(self::FULL_OFFER, $again['offer']);
     }
 
@@ -125,6 +125,7 @@ final class SubscriptionTest extends ApiTestCase
         $this->freezeClock();
         $this->paidSession(true);
 
+        $this->newBrowser();  // другой человек — другая cookie профиля
         $stranger = self::idOf($this->finishedSession(true));
         $state = $this->decode($this->send('GET', "/api/sessions/$stranger"));
         self::assertFalse(self::boolAt($state, 'access'));

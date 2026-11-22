@@ -150,10 +150,33 @@ test('неизвестная ссылка ведёт на понятный эк�
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('оплаченную ссылку нельзя открыть в обход paywall', async ({ page, request }) => {
+test('оплаченную ссылку нельзя открыть в обход paywall', async ({ page }) => {
   await startTest(page)
   const id = page.url().split('/t/')[1]
-  expect((await request.get(`/api/sessions/${id}/result`)).status()).toBe(409) // тест не завершён
-  const state = await (await request.get(`/api/sessions/${id}`)).json()
+  // page.request — с cookie профиля этого браузера.
+  expect((await page.request.get(`/api/sessions/${id}/result`)).status()).toBe(409) // тест не завершён
+  const state = await (await page.request.get(`/api/sessions/${id}`)).json()
   expect(JSON.stringify(state)).not.toContain('"correct"') // ответы не уходят в браузер
+  expect(state).not.toHaveProperty('profile_id') // профиль только в HttpOnly-cookie
+})
+
+test('профиль — в HttpOnly-cookie; чужая ссылка в другом браузере не открывается', async ({ page, browser, request }) => {
+  await startTest(page)
+  const id = page.url().split('/t/')[1]
+  const cookie = (await page.context().cookies()).find((c) => c.name === 'iq_p')
+  expect(cookie?.httpOnly).toBe(true)
+  expect(cookie?.sameSite).toBe('Lax')
+  expect(await page.evaluate(() => document.cookie)).not.toContain('iq_p') // скрипты страницы её не видят
+
+  // Ссылку переслали: у получателя другой браузер — тест не найден, ни экран, ни API.
+  const other = await browser.newContext()
+  const stranger = await other.newPage()
+  await stranger.goto(page.url())
+  await expect(stranger.getByRole('heading', { name: 'Тест не найден' })).toBeVisible()
+  await other.close()
+  expect((await request.get(`/api/sessions/${id}`)).status()).toBe(404) // запрос без cookie
+
+  // Свой браузер по-прежнему видит прохождение.
+  await page.reload()
+  await expect(page.getByText(`Вопрос 1 из ${TOTAL}`)).toBeVisible()
 })

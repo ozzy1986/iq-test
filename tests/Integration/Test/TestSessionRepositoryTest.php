@@ -10,6 +10,8 @@ use Iq\Infra\Database;
 use Iq\Infra\Uuid;
 use Iq\Test\Generator;
 use Iq\Http\HttpError;
+use Iq\Http\Request;
+use Iq\Identity\Identity;
 use Iq\Test\SessionLookup;
 use Iq\Test\SessionStatus;
 use Iq\Test\SessionView;
@@ -124,14 +126,25 @@ final class TestSessionRepositoryTest extends TestCase
         self::assertFalse($state['access']);
     }
 
-    public function testLookupGivesNotFoundForMalformedAndMissing(): void
+    public function testLookupGivesTheSameNotFoundForMalformedMissingAndForeign(): void
     {
         $lookup = $this->app->get(SessionLookup::class);
-        $s = $this->started(Uuid::v4());
-        self::assertSame($s->id, $lookup->get($s->id)->id);
-        foreach (['nope', Uuid::v4(), strtoupper($s->id)] as $id) {
+        $owner = new Identity(Uuid::v4());
+        $s = $this->started($owner->profileId);
+        $request = static fn (string $id, ?Identity $who): Request => (new Request('GET', "/api/sessions/$id", attributes: $who === null ? [] : [Identity::class => $who]))
+            ->withParams(['id' => $id]);
+
+        self::assertSame($s->id, $lookup->forRequest($request($s->id, $owner))->id);
+        self::assertTrue($lookup->owns($request($s->id, $owner), $s->id));
+        $cases = [
+            ['nope', $owner], [Uuid::v4(), $owner], [strtoupper($s->id), $owner],
+            [$s->id, new Identity(Uuid::v4())],  // чужой профиль
+            [$s->id, null],                       // нет cookie
+        ];
+        foreach ($cases as [$id, $who]) {
+            self::assertFalse($lookup->owns($request($id, $who), $id));
             try {
-                $lookup->get($id);
+                $lookup->forRequest($request($id, $who));
                 self::fail("ожидался 404 для $id");
             } catch (HttpError $e) {
                 self::assertSame([404, 'Тест не найден'], [$e->status, $e->detail]);

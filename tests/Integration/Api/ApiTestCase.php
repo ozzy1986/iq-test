@@ -10,6 +10,7 @@ use Iq\Container;
 use Iq\Http\Kernel;
 use Iq\Http\Request;
 use Iq\Http\Response;
+use Iq\Identity\ProfileCookie;
 use Iq\Infra\Clock;
 use Iq\Infra\Database;
 use Iq\Tests\TestApp;
@@ -59,15 +60,61 @@ abstract class ApiTestCase extends TestCase
 
     protected Container $app;
 
+    /**
+     * Cookie «браузера», от имени которого идут запросы: send() их отправляет и запоминает Set-Cookie.
+     *
+     * @var array<string, string>
+     */
+    protected array $cookies = [];
+
     protected function setUp(): void
     {
         $this->app = TestApp::boot();
+        $this->cookies = [];
     }
 
     /** @param array<string, mixed>|null $json */
     protected function send(string $method, string $path, ?array $json = null, string $ip = self::IP): Response
     {
-        return TestApp::call($this->app, $method, $path, $json, ip: $ip);
+        $res = TestApp::call($this->app, $method, $path, $json, cookies: $this->cookies, ip: $ip);
+        $this->rememberCookie($res);
+        return $res;
+    }
+
+    /** Дальше запросы идут из другого браузера: без cookie, профиль выдаст первый POST /api/sessions. */
+    protected function newBrowser(): void
+    {
+        $this->cookies = [];
+    }
+
+    /** Дальше запросы идут от браузера с подписанной cookie этого профиля (прохождения, положенные в базу). */
+    protected function actAs(string $profileId): void
+    {
+        $this->cookies = [ProfileCookie::NAME => $this->app->get(ProfileCookie::class)->sign($profileId)];
+    }
+
+    /** Профиль текущего «браузера» — из его cookie, как его видит сервер. */
+    protected function currentProfile(): string
+    {
+        $profile = $this->app->get(ProfileCookie::class)->verify($this->cookies[ProfileCookie::NAME] ?? null);
+        self::assertNotNull($profile, 'у браузера есть действующая cookie профиля');
+        return $profile;
+    }
+
+    /** Как браузер: Set-Cookie «имя=значение; атрибуты» запоминается, Max-Age=0 — удаляет. */
+    private function rememberCookie(Response $res): void
+    {
+        $header = self::header($res, 'Set-Cookie');
+        if ($header === null) {
+            return;
+        }
+        [$pair] = explode(';', $header, 2);
+        [$name, $value] = explode('=', $pair, 2) + [1 => ''];
+        if (preg_match('/;\s*Max-Age=0(;|$)/i', $header) === 1) {
+            unset($this->cookies[$name]);
+        } else {
+            $this->cookies[$name] = $value;
+        }
     }
 
     /**
@@ -77,7 +124,7 @@ abstract class ApiTestCase extends TestCase
      */
     protected function rawRequest(string $method, string $path, string $body, array $headers, string $ip = self::IP): Response
     {
-        return $this->app->get(Kernel::class)->handle(new Request($method, $path, $headers, $body, ip: $ip));
+        return $this->app->get(Kernel::class)->handle(new Request($method, $path, $headers, $body, cookies: $this->cookies, ip: $ip));
     }
 
     /** @return array<string, mixed> */
@@ -120,10 +167,10 @@ abstract class ApiTestCase extends TestCase
         self::assertSame(['detail' => $detail], $this->decode($res));
     }
 
-    /** @return array<string, mixed> состояние прохождения, 201 */
-    protected function createSession(?string $profileId = null): array
+    /** @return array<string, mixed> состояние прохождения, 201; профиль — из cookie текущего браузера (или новый) */
+    protected function createSession(): array
     {
-        $res = $this->send('POST', '/api/sessions', $profileId === null ? null : ['profile_id' => $profileId]);
+        $res = $this->send('POST', '/api/sessions');
         self::assertSame(201, $res->status);
         return $this->decode($res);
     }
@@ -146,9 +193,9 @@ abstract class ApiTestCase extends TestCase
      *
      * @return array<string, mixed> состояние после завершения
      */
-    protected function finishedSession(bool $correct = true, ?string $profileId = null): array
+    protected function finishedSession(bool $correct = true): array
     {
-        $id = self::idOf($this->createSession($profileId));
+        $id = self::idOf($this->createSession());
         $this->answerAll($id, $correct);
         $res = $this->finish($id);
         self::assertSame(200, $res->status);
@@ -160,9 +207,9 @@ abstract class ApiTestCase extends TestCase
      *
      * @return array<string, mixed> состояние после оплаты
      */
-    protected function paidSession(bool $correct = true, ?string $profileId = null): array
+    protected function paidSession(bool $correct = true): array
     {
-        $state = $this->finishedSession($correct, $profileId);
+        $state = $this->finishedSession($correct);
         $res = $this->checkout(self::idOf($state));
         self::assertSame(200, $res->status);
         return $this->decode($res);

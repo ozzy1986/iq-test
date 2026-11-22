@@ -33,7 +33,6 @@ export type Subscription = {
 }
 export type SessionState = {
   id: string
-  profile_id: string
   status: 'started' | 'finished'
   questions: Question[]
   answers: Record<string, number>
@@ -88,6 +87,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
       method,
       headers: body ? { 'Content-Type': 'application/json' } : undefined,
       body: body ? JSON.stringify(body) : undefined,
+      // Профиль — в HttpOnly-cookie, которую ставит сервер; она уходит только на свой адрес (/api того же сайта).
+      credentials: 'same-origin',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
   } catch {
@@ -109,8 +110,8 @@ export const api = {
     planRequest = undefined
     throw e
   })),
-  /** Профиль связывает прохождения одного человека: на нём держатся подписка и история. */
-  create: () => request<SessionState>('POST', '/sessions', { profile_id: saved.profile() }),
+  /** Профиль (подписка и история) сервер берёт из своей cookie или выдаёт новый — клиент его не знает. */
+  create: () => request<SessionState>('POST', '/sessions'),
   get: (id: string) => request<SessionState>('GET', `/sessions/${id}`),
   answer: (id: string, qid: string, option: number) =>
     request<unknown>('PUT', `/sessions/${id}/answers/${qid}`, { option }),
@@ -125,7 +126,6 @@ export const api = {
 }
 
 const KEY = 'iq.session'
-const PROFILE_KEY = 'iq.profile'
 const read = (key: string) => {
   try {
     return localStorage.getItem(key)
@@ -141,16 +141,12 @@ const write = (key: string, value: string | null) => {
     /* см. выше */
   }
 }
+/** Последнее прохождение — для кнопки «Продолжить» на главной. */
 export const saved = {
   get: () => read(KEY),
   set: (id: string | null) => write(KEY, id),
-  profile: () => read(PROFILE_KEY),
-  /** Запоминаем и прохождение, и профиль: открытая на новом устройстве ссылка переносит подписку. */
-  remember: (s: { id: string; profile_id: string }) => {
-    write(KEY, s.id)
-    write(PROFILE_KEY, s.profile_id)
-  },
 }
+write('iq.profile', null) // профиль из прежней версии больше не нужен: его заменила cookie
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 export const isEmail = (value: string) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(value.trim())

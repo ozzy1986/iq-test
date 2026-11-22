@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Iq\Http;
 
-/** Входящий запрос. Неизменяемый, кроме параметров маршрута (withParams). */
+/** Входящий запрос. Неизменяемый: параметры маршрута и атрибуты добавляются копией (withParams, withAttribute). */
 final readonly class Request
 {
     /**
@@ -12,6 +12,7 @@ final readonly class Request
      * @param array<string, string> $query
      * @param array<string, string> $cookies
      * @param array<string, string> $params   параметры маршрута, например {id}
+     * @param array<class-string, object> $attributes  данные от middleware (например, Identity), ключ — класс
      */
     public function __construct(
         public string $method,
@@ -22,6 +23,7 @@ final readonly class Request
         public array $cookies = [],
         public string $ip = '',
         public array $params = [],
+        public array $attributes = [],
     ) {
     }
 
@@ -82,7 +84,25 @@ final readonly class Request
     /** @param array<string, string> $params */
     public function withParams(array $params): self
     {
-        return new self($this->method, $this->path, $this->headers, $this->body, $this->query, $this->cookies, $this->ip, $params);
+        return new self($this->method, $this->path, $this->headers, $this->body, $this->query, $this->cookies, $this->ip, $params, $this->attributes);
+    }
+
+    /** Копия запроса с объектом от middleware; объект того же класса заменяется. */
+    public function withAttribute(object $value): self
+    {
+        $attributes = [$value::class => $value] + $this->attributes;
+        return new self($this->method, $this->path, $this->headers, $this->body, $this->query, $this->cookies, $this->ip, $this->params, $attributes);
+    }
+
+    /**
+     * @template T of object
+     * @param class-string<T> $class
+     * @return T|null
+     */
+    public function attribute(string $class): ?object
+    {
+        $value = $this->attributes[$class] ?? null;
+        return $value instanceof $class ? $value : null;
     }
 
     /**

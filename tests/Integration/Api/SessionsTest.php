@@ -14,7 +14,7 @@ final class SessionsTest extends ApiTestCase
         $state = $this->decode($res);
 
         self::assertMatchesRegularExpression(self::UUID_V4, self::strAt($state, 'id'));
-        self::assertMatchesRegularExpression(self::UUID_V4, self::strAt($state, 'profile_id'));
+        self::assertArrayNotHasKey('profile_id', $state, 'профиль живёт только в HttpOnly-cookie');
         self::assertSame('started', self::strAt($state, 'status'));
         self::assertCount(30, self::listAt($state, 'questions'));
         // Пустой словарь ответов — именно объект {}, а не массив []: так написано в контракте.
@@ -28,23 +28,40 @@ final class SessionsTest extends ApiTestCase
         self::assertSame(self::PLAN, $state['plan']);
     }
 
-    public function testCreateWithoutBodyGeneratesProfileId(): void
+    public function testCreateWithoutCookieIssuesANewProfile(): void
     {
-        $state = $this->createSession();
-        self::assertMatchesRegularExpression(self::UUID_V4, self::strAt($state, 'profile_id'));
+        $id = self::idOf($this->createSession());
+        self::assertSame($this->currentProfile(), $this->storedProfile($id));
     }
 
-    public function testExistingValidProfileIdIsKept(): void
+    public function testProfileIdFromTheBodyIsIgnored(): void
     {
-        $profile = '6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b';
-        self::assertSame($profile, self::strAt($this->createSession($profile), 'profile_id'));
+        // Раньше профиль присылал клиент — и мог назвать чужой. Теперь поле принимается, но не используется.
+        $victim = '6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b';
+        foreach ([$victim, 'garbage', null] as $claimed) {
+            $this->newBrowser();
+            $res = $this->send('POST', '/api/sessions', ['profile_id' => $claimed]);
+            self::assertSame(201, $res->status);
+            $stored = $this->storedProfile(self::idOf($this->decode($res)));
+            self::assertNotSame($victim, $stored);
+            self::assertMatchesRegularExpression(self::UUID_V4, $stored);
+            self::assertSame($this->currentProfile(), $stored);
+        }
     }
 
-    public function testInvalidProfileIdIsReplacedWithNewUuid(): void
+    public function testExistingCookieProfileIsReusedEvenIfTheBodyNamesAnother(): void
     {
-        $profile = self::strAt($this->createSession('garbage'), 'profile_id');
-        self::assertNotSame('garbage', $profile);
-        self::assertMatchesRegularExpression(self::UUID_V4, $profile);
+        $first = self::idOf($this->createSession());
+        $res = $this->send('POST', '/api/sessions', ['profile_id' => '6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b']);
+        self::assertSame(201, $res->status);
+        self::assertSame($this->storedProfile($first), $this->storedProfile(self::idOf($this->decode($res))));
+    }
+
+    private function storedProfile(string $sessionId): string
+    {
+        $row = $this->db()->one('SELECT profile_id FROM test_sessions WHERE id = ?', [$sessionId]);
+        self::assertNotNull($row);
+        return self::strAt($row, 'profile_id');
     }
 
     public function testQuestionsDoNotLeakAnswersOrDifficulty(): void

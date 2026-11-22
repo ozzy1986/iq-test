@@ -28,7 +28,7 @@ final readonly class ResultController
     /** @return array<string, mixed> */
     public function show(Request $request): array
     {
-        $session = $this->lookup->get($request->param('id'));
+        $session = $this->lookup->forRequest($request);
         if (!$session->isFinished()) {
             throw HttpError::conflict('Тест ещё не завершён');
         }

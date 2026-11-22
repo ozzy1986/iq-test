@@ -35,7 +35,7 @@ final class ConcurrentCheckoutEndpointTest extends TestCase
         $env = getenv();
         $procs = [];
         foreach ($targets as $i => $session) {
-            $cmd = [PHP_BINARY, __DIR__ . '/checkout_request_worker.php', $session, "198.51.100.$i", $log, sprintf('%.6F', $startAt)];
+            $cmd = [PHP_BINARY, __DIR__ . '/checkout_request_worker.php', $session, $profile, "198.51.100.$i", $log, sprintf('%.6F', $startAt)];
             $proc = proc_open($cmd, [1 => ['file', "$dir/out$i", 'w'], 2 => ['file', "$dir/err$i", 'w']], $pipes, null, $env);
             self::assertIsResource($proc);
             $procs[$i] = $proc;
