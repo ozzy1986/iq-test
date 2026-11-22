@@ -60,6 +60,12 @@ export default function App() {
           ? <Flow key={match[1]} id={match[1]} checkout={!!match[2]} nav={nav} start={start} starting={starting} />
           : <Landing nav={nav} start={start} starting={starting} error={startError} />}
       </ErrorBoundary>
+      <footer className="site-footer">
+        <div className="footer-inner">
+          <p>© {new Date().getFullYear()} IQ-тест</p>
+          <p>Самозанятый, ИНН 930201331920</p>
+        </div>
+      </footer>
     </div>
   )
 }

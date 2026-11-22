@@ -15,3 +15,13 @@ deploy/.env
 *.log
 web/test-results/
 web/playwright-report/
+
+# PHP-версия: локальные и серверные файлы, которые не храним в git
+app/config.php
+app/var/
+app/vendor/
+tools/vendor/
+tools/.phpunit.cache/
+public_html/assets/
+app/views/app.html
+tools/.phpstan-cache/

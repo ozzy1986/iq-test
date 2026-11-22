@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Запуск из корня проекта: tools/vendor/bin/phpunit -c tools/phpunit.xml
+     Своя тестовая база для параллельных прогонов: IQ_DB_NAME=iq_test_<задача> -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="../tests/bootstrap.php"
+         cacheDirectory=".phpunit.cache"
+         colors="true"
+         failOnRisky="true"
+         failOnWarning="true"
+         failOnDeprecation="true"
+         failOnNotice="true"
+         beStrictAboutOutputDuringTests="true"
+         executionOrder="depends,defects">
+    <testsuites>
+        <testsuite name="unit">
+            <directory>../tests/Unit</directory>
+        </testsuite>
+        <testsuite name="integration">
+            <directory>../tests/Integration</directory>
+        </testsuite>
+    </testsuites>
+    <source>
+        <include>
+            <directory>../app/src</directory>
+        </include>
+    </source>
+    <php>
+        <env name="IQ_ENV" value="test" force="true"/>
+        <env name="IQ_ORIGIN" value="https://iq.test" force="true"/>
+        <env name="IQ_SECRET" value="test-secret-0123456789abcdef0123456789abcdef" force="true"/>
+        <env name="IQ_DB_HOST" value="127.0.0.1"/>
+        <env name="IQ_DB_NAME" value="iq_test"/>
+        <env name="IQ_DB_USER" value="iq"/>
+        <env name="IQ_DB_PASS" value="iq-local-dev"/>
+    </php>
+</phpunit>
