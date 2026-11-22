@@ -163,7 +163,7 @@ test('оплаченную ссылку нельзя открыть в обхо�
 test('профиль — в HttpOnly-cookie; чужая ссылка в другом браузере не открывается', async ({ page, browser, request }) => {
   await startTest(page)
   const id = page.url().split('/t/')[1]
-  const cookie = (await page.context().cookies()).find((c) => c.name === 'iq_p')
+  const cookie = (await page.context().cookies()).find((c) => /^(__Host-)?iq_p$/.test(c.name))
   expect(cookie?.httpOnly).toBe(true)
   expect(cookie?.sameSite).toBe('Lax')
   expect(await page.evaluate(() => document.cookie)).not.toContain('iq_p') // скрипты страницы её не видят

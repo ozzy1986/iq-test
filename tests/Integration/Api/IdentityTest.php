@@ -22,7 +22,7 @@ final class IdentityTest extends ApiTestCase
         $header = self::header($res, 'Set-Cookie');
         self::assertNotNull($header);
         $parts = array_map('trim', explode(';', $header));
-        self::assertMatchesRegularExpression('/^iq_p=[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/D', $parts[0]);
+        self::assertMatchesRegularExpression('/^__Host-iq_p=[0-9a-f-]{36}\.[A-Za-z0-9_-]{43}$/D', $parts[0]);
         self::assertContains('HttpOnly', $parts);
         self::assertContains('SameSite=Lax', $parts);
         self::assertContains('Path=/', $parts);
@@ -40,6 +40,7 @@ final class IdentityTest extends ApiTestCase
         $header = self::header($res, 'Set-Cookie');
         self::assertNotNull($header);
         self::assertNotContains('Secure', array_map('trim', explode(';', $header)));
+        self::assertStringStartsWith('iq_p=', $header, 'без Secure браузер отвергнет __Host-');
     }
 
     public function testExistingCookieIsReusedAndNotReissued(): void
@@ -57,7 +58,7 @@ final class IdentityTest extends ApiTestCase
     public function testForgedCookieIsReplacedByANewProfileOnCreate(): void
     {
         $victim = Uuid::v4();
-        $this->cookies = [ProfileCookie::NAME => $victim . '.' . str_repeat('A', 43)];
+        $this->cookies = [$this->cookieName() => $victim . '.' . str_repeat('A', 43)];
         $res = $this->send('POST', '/api/sessions');
         self::assertSame(201, $res->status);
         self::assertNotNull(self::header($res, 'Set-Cookie'));
@@ -126,7 +127,7 @@ final class IdentityTest extends ApiTestCase
         $owner = $this->currentProfile();
 
         // Профиль владельца известен (например, из старых ответов API), но подписи нет.
-        $this->cookies = [ProfileCookie::NAME => $owner . '.' . str_repeat('A', 43)];
+        $this->cookies = [$this->cookieName() => $owner . '.' . str_repeat('A', 43)];
         $this->assertError($this->send($method, str_replace('{id}', $id, $path), $body), 404, 'Тест не найден');
     }
 

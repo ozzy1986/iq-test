@@ -15,7 +15,13 @@ use Iq\Infra\Uuid;
  */
 final readonly class ProfileCookie
 {
-    public const string NAME = 'iq_p';
+    /**
+     * По https имя с префиксом __Host-: браузер примет такую cookie только с Secure, Path=/ и без Domain,
+     * так что соседний поддомен не подсунет (cookie tossing) и не затенит профиль. По http (локальная разработка)
+     * браузеры __Host- без Secure отвергают, поэтому там имя простое.
+     */
+    private const string NAME_HTTPS = '__Host-iq_p';
+    private const string NAME_HTTP = 'iq_p';
     /** ~400 дней — потолок, который браузеры соблюдают для Max-Age. */
     public const int MAX_AGE = 400 * 86400;
 
@@ -27,6 +33,12 @@ final readonly class ProfileCookie
     public function __construct(string $secret, private bool $secure)
     {
         $this->key = hash_hmac('sha256', 'profile-cookie', $secret, true);
+    }
+
+    /** Имя cookie — единственное место, где оно выбирается. */
+    public function name(): string
+    {
+        return $this->secure ? self::NAME_HTTPS : self::NAME_HTTP;
     }
 
     public function sign(string $profileId): string
@@ -49,7 +61,7 @@ final readonly class ProfileCookie
     /** Значение заголовка Set-Cookie. Secure — когда сайт работает по https (то же правило, что у HSTS). */
     public function header(string $profileId): string
     {
-        return self::NAME . '=' . $this->sign($profileId)
+        return $this->name() . '=' . $this->sign($profileId)
             . '; Max-Age=' . self::MAX_AGE . '; Path=/; HttpOnly; SameSite=Lax'
             . ($this->secure ? '; Secure' : '');
     }

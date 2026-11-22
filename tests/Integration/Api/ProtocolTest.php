@@ -105,6 +105,28 @@ final class ProtocolTest extends ApiTestCase
         self::assertSame(429, $this->send('POST', '/api/sessions', null, $ip)->status);
     }
 
+    /** Каждое прохождение — ~10 КБ в БД: поверх 12 в минуту нужен суточный потолок, иначе диск заполняется за часы. */
+    public function testSessionCreationIsAlsoLimitedTo60PerDayWithRetryAfterUntilTheDayEnds(): void
+    {
+        $clock = $this->freezeClock();
+        $ip = '198.51.100.30';
+        for ($minute = 0; $minute < 5; $minute++) {
+            for ($i = 1; $i <= 12; $i++) {
+                self::assertSame(201, $this->send('POST', '/api/sessions', null, $ip)->status, "минута $minute, запрос $i");
+            }
+            $clock->advance('+1 minute');
+        }
+
+        // 12:05 UTC: минутное окно свободно, но суточные 60 исчерпаны; ждать до полуночи UTC.
+        $res = $this->send('POST', '/api/sessions', null, $ip);
+        $this->assertError($res, 429, self::RATE_LIMITED);
+        self::assertSame((string) (12 * 3600 - 5 * 60), self::header($res, 'Retry-After'));
+        self::assertSame(201, $this->send('POST', '/api/sessions', null, '198.51.100.31')->status, 'другой адрес не затронут');
+
+        $clock->advance('+12 hours');
+        self::assertSame(201, $this->send('POST', '/api/sessions', null, $ip)->status, 'новые сутки — новый счёт');
+    }
+
     public function testRateLimitIsCountedPerAddress(): void
     {
         for ($i = 1; $i <= 12; $i++) {

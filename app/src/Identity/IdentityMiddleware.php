@@ -23,7 +23,7 @@ final readonly class IdentityMiddleware implements Middleware
 
     public function process(Request $request, Route $route, \Closure $next): Response
     {
-        $profileId = $this->cookie->verify($request->cookies[ProfileCookie::NAME] ?? null);
+        $profileId = $this->cookie->verify($request->cookies[$this->cookie->name()] ?? null);
         $identity = match (true) {
             $profileId !== null => new Identity($profileId),
             ($route->options['profile'] ?? null) === 'issue' => new Identity(Uuid::v4(), issued: true),
