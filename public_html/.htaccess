@@ -1,0 +1,34 @@
+# Правила применяются только к запросам, которые дошли до Apache. Статику (файлы из public_html)
+# отдаёт nginx напрямую, поэтому здесь нет ни кэширования, ни сжатия, ни заголовков безопасности:
+# заголовки задаёт PHP (app/src/Http/SecurityHeaders.php).
+
+Options -Indexes -MultiViews
+DirectoryIndex index.php
+
+RewriteEngine On
+
+# Скрытые файлы и каталоги (.env, .git, .htaccess и т. п.) — 403.
+# Исключение только для /.well-known/ (проверки доменов и сертификатов).
+RewriteRule ^(.*/)?\.(?!well-known/) - [F,L]
+
+# Любой *.php, кроме api.php и index.php, — 403. Регистр расширения не важен.
+# Правило стоит до переписывания, иначе несуществующий *.php ушёл бы в index.php.
+RewriteRule ^(?!(api|index)\.php$).*\.(?i:php)$ - [F,L]
+
+# www → основной домен по https (путь и query сохраняются, так как передаём %{REQUEST_URI}).
+RewriteCond %{HTTP_HOST} ^www\.iq\.ozzy1986\.com$ [NC]
+RewriteRule ^ https://iq.ozzy1986.com%{REQUEST_URI} [R=301,L]
+
+# HTTPS. nginx снимает TLS и передаёт схему заголовком X-Forwarded-Proto, поэтому проверяем оба признака:
+# без них запрос пришёл по http.
+RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !https [NC]
+RewriteRule ^ https://iq.ozzy1986.com%{REQUEST_URI} [R=301,L]
+
+# API: /api и /api/... → api.php (путь остаётся в REQUEST_URI, query сохраняется).
+RewriteRule ^api(/.*)?$ api.php [L,QSA]
+
+# Существующие файлы и каталоги отдаём как есть; всё остальное — страницы приложения, index.php.
+RewriteCond %{REQUEST_FILENAME} !-f
+RewriteCond %{REQUEST_FILENAME} !-d
+RewriteRule ^ index.php [L,QSA]

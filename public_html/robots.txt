@@ -1,0 +1,5 @@
+User-agent: *
+Disallow: /api/
+Disallow: /t/
+
+Sitemap: https://iq.ozzy1986.com/sitemap.xml
