@@ -28,6 +28,8 @@ final readonly class SecurityHeaders
         $headers = self::COMMON + $this->hsts() + [
             'Cache-Control' => 'no-store',
             'Content-Security-Policy' => "default-src 'none'; frame-ancestors 'none'",
+            // Чужая страница не подгрузит ответ API как ресурс (img/script no-cors) даже с cookie посетителя.
+            'Cross-Origin-Resource-Policy' => 'same-origin',
             'X-Robots-Tag' => 'noindex',
         ];
         foreach ($headers as $name => $value) {

@@ -26,6 +26,8 @@ final class RateLimitTest extends TestCase
         // 2026-01-01 00:00:10 UTC: до конца минуты 50 секунд
         $this->clock = new MutableClock(self::at(1, 1, 0, 0, 10));
         $this->app->instance(Clock::class, $this->clock);
+        // Случайная чистка старых окон выключена: тесты ниже сами считают строки прошлых окон.
+        $this->app->instance(RateLimiter::class, new RateLimiter($this->app->get(Database::class), $this->clock, $this->app->get(Config::class), purgeOneIn: 0));
         $router = $this->app->get(Router::class);
         $router->post('/api/t/a', static fn (): array => ['ok' => true], ['limit' => ['a', 3]]);
         $router->post('/api/t/b', static fn (): array => ['ok' => true], ['limit' => ['b', 2]]);
@@ -131,6 +133,50 @@ final class RateLimitTest extends TestCase
         $this->clock->unix = self::at(1, 2, 0, 0, 10);
         $this->hit('/api/t/a');
         self::assertSame(2, $this->rows('SELECT COUNT(DISTINCT key_hash) AS n FROM rate_limits'));
+    }
+
+    /**
+     * cron для purge() нет — таблица росла бы на строку в минуту на каждый адрес и корзину, пока не кончится
+     * место на хостинге. Лимитер чистит прошлые окна сам, в среднем раз в $purgeOneIn запросов.
+     */
+    public function testHitPurgesFinishedWindowsByItself(): void
+    {
+        $limiter = new RateLimiter($this->app->get(Database::class), $this->clock, $this->app->get(Config::class), purgeOneIn: 1);
+        $limiter->hit('a', '198.51.100.1', 3);
+        $limiter->hit('b', '198.51.100.2', 3);
+        $this->clock->unix = self::at(1, 1, 0, 5, 10);
+        $limiter->hit('a', '198.51.100.1', 3);
+        self::assertSame(1, $this->rows());
+        self::assertSame(1, $this->rows('SELECT COUNT(*) AS n FROM rate_limits WHERE window_start = ' . self::at(1, 1, 0, 5, 0)));
+    }
+
+    public function testPurgeKeepsCurrentWindowCounting(): void
+    {
+        $limiter = new RateLimiter($this->app->get(Database::class), $this->clock, $this->app->get(Config::class), purgeOneIn: 1);
+        for ($i = 0; $i < 3; $i++) {
+            self::assertNull($limiter->hit('a', '198.51.100.1', 3));
+        }
+        self::assertNotNull($limiter->hit('a', '198.51.100.1', 3));
+    }
+
+    /** У IPv6-клиента целая сеть /64: адреса внутри неё — один ключ, иначе лимит обходится сменой адреса. */
+    public function testIpv6AddressesOfOneSlash64ShareTheLimit(): void
+    {
+        for ($i = 1; $i <= 3; $i++) {
+            self::assertSame(200, $this->hit('/api/t/a', "2001:db8:1:2::$i")->status);
+        }
+        self::assertSame(429, $this->hit('/api/t/a', '2001:db8:1:2:ffff:ffff:ffff:ffff')->status);
+        self::assertSame(429, $this->hit('/api/t/a', '2001:0DB8:0001:0002:0:0:0:abcd')->status);
+        self::assertSame(200, $this->hit('/api/t/a', '2001:db8:1:3::1')->status);
+    }
+
+    public function testIpv4MappedIpv6CountsAsTheIpv4Address(): void
+    {
+        for ($i = 0; $i < 3; $i++) {
+            $this->hit('/api/t/a', '198.51.100.9');
+        }
+        self::assertSame(429, $this->hit('/api/t/a', '::ffff:198.51.100.9')->status);
+        self::assertSame(200, $this->hit('/api/t/a', '::ffff:198.51.100.10')->status);
     }
 
     public function testPurgeRemovesOldWindowsOnly(): void

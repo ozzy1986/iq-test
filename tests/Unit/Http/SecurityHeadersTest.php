@@ -22,6 +22,17 @@ final class SecurityHeadersTest extends TestCase
         }
     }
 
+    /** Ответы API нельзя подгрузить чужой страницей как ресурс (no-cors) — данные профиля только своему сайту. */
+    public function testApiResponsesAreSameOriginResourcesAndNeverCached(): void
+    {
+        $res = (new SecurityHeaders(true))->api(new Response(200, ''));
+        self::assertSame('same-origin', $res->headers['Cross-Origin-Resource-Policy']);
+        self::assertSame('no-store', $res->headers['Cache-Control']);
+        self::assertSame('nosniff', $res->headers['X-Content-Type-Options']);
+        self::assertStringContainsString("frame-ancestors 'none'", $res->headers['Content-Security-Policy']);
+        self::assertStringStartsWith('max-age=', $res->headers['Strict-Transport-Security']);
+    }
+
     public function testPageCspIsStrictWithoutInlineAllowance(): void
     {
         $csp = (new SecurityHeaders(false))->page(new Response(200, ''))->headers['Content-Security-Policy'];

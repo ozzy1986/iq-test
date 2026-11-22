@@ -50,7 +50,10 @@ final readonly class Billing
      * Транзакцией управляет сам метод (вызывать вне транзакции): иначе запись о неудаче откатилась бы
      * вместе с внешней. Работа контроллера внутри той же транзакции — через хуки:
      *
-     * @param string $idempotencyKey UUIDv4 на одну попытку оплаты; уходит и провайдеру
+     * @param string|null $idempotencyKey UUIDv4 на одну попытку оплаты; уходит и провайдеру.
+     *        null — ключ выводится из профиля и числа уже записанных попыток (attemptKey): повтор после
+     *        потерянного ответа провайдера (у нас откат, ничего не записано) придёт с тем же ключом,
+     *        и провайдер вернёт прежний платёж вместо второго списания
      * @param (Closure(): void)|null $beforeCharge первым делом в транзакции, под блокировкой профиля:
      *        заблокировать строку прохождения, проверить её статус. Исключение — без списания и без записей.
      * @param (Closure(Subscription): void)|null $afterPaid после успешной оплаты, до фиксации:
@@ -62,11 +65,11 @@ final readonly class Billing
         string $sessionId,
         string $profileId,
         string $email,
-        string $idempotencyKey,
+        ?string $idempotencyKey,
         ?Closure $beforeCharge = null,
         ?Closure $afterPaid = null,
     ): CheckoutResult {
-        if (!Uuid::isValid($profileId) || !Uuid::isValid($idempotencyKey)) {
+        if (!Uuid::isValid($profileId) || ($idempotencyKey !== null && !Uuid::isValid($idempotencyKey))) {
             throw new \InvalidArgumentException('profile_id и ключ идемпотентности должны быть UUIDv4');
         }
         if ($this->db->pdo()->inTransaction()) {
@@ -104,12 +107,27 @@ final readonly class Billing
         });
     }
 
+    /**
+     * Ключ идемпотентности попытки номер $attempt (0, 1, …) профиля — UUIDv4 из SHA-256.
+     * Пока попытка не записана (ответ провайдера потерян, транзакция откатилась), номер не растёт и ключ
+     * повторяется; записанная попытка (удачная или нет) сдвигает номер, и следующая оплата — новый ключ.
+     */
+    public static function attemptKey(string $profileId, int $attempt): string
+    {
+        $b = substr(hash('sha256', "iq-checkout|$profileId|$attempt", true), 0, 16);
+        $b[6] = chr(ord($b[6]) & 0x0f | 0x40);
+        $b[8] = chr(ord($b[8]) & 0x3f | 0x80);
+        return vsprintf('%s%s-%s-%s-%s-%s%s%s', str_split(bin2hex($b), 4));
+    }
+
     /** @return CheckoutResult|null null — провайдер отказал, неудачная попытка записана */
-    private function checkoutLocked(string $sessionId, string $profileId, string $email, string $key, ?Closure $beforeCharge, ?Closure $afterPaid): ?CheckoutResult
+    private function checkoutLocked(string $sessionId, string $profileId, string $email, ?string $key, ?Closure $beforeCharge, ?Closure $afterPaid): ?CheckoutResult
     {
         if ($beforeCharge !== null) {
             $beforeCharge();
         }
+        // Под блокировкой профиля число попыток не меняется до конца транзакции.
+        $key ??= self::attemptKey($profileId, $this->payments->countByProfile($profileId));
 
         // Тот же ключ — тот же ответ: запрос уже обработан, провайдера не трогаем.
         $previous = $this->payments->findByIdempotencyKey($key);
@@ -127,7 +145,14 @@ final readonly class Billing
             };
         }
 
-        $sub = $this->subscriptions->findByProfile($profileId, forUpdate: true);
+        // FOR UPDATE — только для уже существующей строки (блокировка записи). Несуществующую строку
+        // FOR UPDATE запер бы gap-блокировкой, общей с первыми оплатами ДРУГИХ профилей (их GET_LOCK не
+        // разделяет): две вставки после списаний — deadlock и откат уже оплаченной транзакции.
+        // Без строки блокировать нечего: оплаты этого профиля разводит GET_LOCK, а отмена без строки ничего не делает.
+        $sub = $this->subscriptions->findByProfile($profileId);
+        if ($sub !== null) {
+            $sub = $this->subscriptions->findByProfile($profileId, forUpdate: true);
+        }
         if ($this->policy->hasAccess($sub)) {
             return new CheckoutResult($sub ?? throw new \LogicException('Доступ без подписки'), charged: false);
         }

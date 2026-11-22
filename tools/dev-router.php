@@ -8,6 +8,11 @@ $public = dirname(__DIR__) . '/public_html';
 $path = parse_url(is_string($_SERVER['REQUEST_URI'] ?? null) ? $_SERVER['REQUEST_URI'] : '/', PHP_URL_PATH);
 $path = is_string($path) ? $path : '/';
 
+// Скрытые файлы (.htaccess и т. п.) — 403, как в .htaccess; иначе встроенный сервер отдал бы их как статику.
+if (preg_match('#(^|/)\.(?!well-known/)#', $path) === 1) {
+    http_response_code(403);
+    return true;
+}
 if (str_starts_with($path, '/api/') || $path === '/api') {
     require $public . '/api.php';
     return true;

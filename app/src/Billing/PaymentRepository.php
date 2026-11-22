@@ -62,6 +62,13 @@ final readonly class PaymentRepository
         return $row === null ? null : self::hydrate($row);
     }
 
+    /** Сколько попыток списания (любого исхода) записано у профиля. */
+    public function countByProfile(string $profileId): int
+    {
+        $n = $this->db->one('SELECT COUNT(*) AS n FROM payments WHERE profile_id = ?', [$profileId])['n'] ?? null;
+        return is_int($n) ? $n : throw new \UnexpectedValueException('payments: COUNT не целое');
+    }
+
     /**
      * Смена статуса по конечному автомату (для webhook'ов настоящего провайдера).
      * Строка блокируется, чтобы два одновременных уведомления не прошли проверку оба.

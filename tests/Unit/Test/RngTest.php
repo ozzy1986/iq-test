@@ -19,6 +19,24 @@ final class RngTest extends TestCase
         self::assertSame((new Rng(7))->shuffle(range(1, 20)), (new Rng(7))->shuffle(range(1, 20)));
     }
 
+    /**
+     * Mt19937 берёт только младшие 32 бита seed: всех тестов было бы 2^32, и по 30 заданиям, которые видит
+     * браузер, перебором восстанавливался бы seed — а с ним все верные ответы. Старшие биты должны значить.
+     */
+    public function testSeedsDifferingAbove32BitsGiveDifferentSequences(): void
+    {
+        foreach ([1, 12345, 0x7fffffff] as $low) {
+            $a = new Rng($low);
+            $b = new Rng($low + (1 << 32));
+            $c = new Rng($low | (1 << 62));
+            $seqA = array_map(static fn (): int => $a->int(0, PHP_INT_MAX), range(1, 8));
+            $seqB = array_map(static fn (): int => $b->int(0, PHP_INT_MAX), range(1, 8));
+            $seqC = array_map(static fn (): int => $c->int(0, PHP_INT_MAX), range(1, 8));
+            self::assertNotSame($seqA, $seqB);
+            self::assertNotSame($seqA, $seqC);
+        }
+    }
+
     public function testRangesAreRespected(): void
     {
         $r = new Rng(1);

@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Iq\Test;
 
-use Random\Engine\Mt19937;
+use Random\Engine\Xoshiro256StarStar;
 use Random\Randomizer;
 
 /**
@@ -18,7 +18,9 @@ final class Rng
 
     public function __construct(int $seed)
     {
-        $this->r = new Randomizer(new Mt19937($seed));
+        // Не Mt19937: он берёт лишь младшие 32 бита seed, и по заданиям, видным в браузере, seed (а с ним
+        // и верные ответы) находился бы перебором 2^32 вариантов. Xoshiro256** получает все 64 бита через SHA-256.
+        $this->r = new Randomizer(new Xoshiro256StarStar(hash('sha256', pack('J', $seed), true)));
     }
 
     /** Новый seed для боевого теста — криптостойкий. */

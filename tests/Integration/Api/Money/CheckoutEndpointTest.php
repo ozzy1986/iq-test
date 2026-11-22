@@ -192,6 +192,37 @@ final class CheckoutEndpointTest extends MoneyTestCase
         self::assertSame(0, $this->eventCount('payment_success', $id));
     }
 
+    /**
+     * Ответ провайдера потерян (таймаут): деньги, возможно, уже списаны, а транзакция у нас откатилась.
+     * Повтор должен прийти к провайдеру с ТЕМ ЖЕ ключом идемпотентности — тогда провайдер вернёт
+     * прежний платёж, а не спишет второй раз. Новый случайный ключ на каждый запрос — двойное списание.
+     */
+    public function testRetryAfterLostProviderAnswerReusesTheIdempotencyKey(): void
+    {
+        $id = $this->finishedInDb();
+        $this->provider->loseNextAnswer = true;
+        $this->assertError($this->checkout($id), 500, 'Внутренняя ошибка. Попробуйте ещё раз.');
+        self::assertSame([], $this->paymentRows($id));
+
+        self::assertSame(200, $this->checkout($id)->status);
+        self::assertCount(2, $this->provider->calls);
+        self::assertSame($this->provider->calls[0]['key'], $this->provider->calls[1]['key']);
+        self::assertSame($this->provider->calls[0]['amount'], $this->provider->calls[1]['amount']);
+        self::assertSame([$this->provider->calls[0]['key']], array_column($this->paymentRows($id), 'idempotency_key'));
+    }
+
+    /** Продление после пробного периода — новая попытка оплаты, ключ не совпадает с первой оплатой. */
+    public function testRenewalUsesANewIdempotencyKey(): void
+    {
+        $clock = $this->freezeClock();
+        $profile = Uuid::v4();
+        self::assertSame(200, $this->checkout($this->finishedInDb($profile))->status);
+        $clock->advance('+8 days');
+        self::assertSame(200, $this->checkout($this->finishedInDb($profile))->status);
+        self::assertCount(2, $this->provider->calls);
+        self::assertNotSame($this->provider->calls[0]['key'], $this->provider->calls[1]['key']);
+    }
+
     public function testReturningProfileWithExpiredTrialPaysFullPrice(): void
     {
         $clock = $this->freezeClock();

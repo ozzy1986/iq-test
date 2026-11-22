@@ -10,6 +10,8 @@ namespace Iq\Infra;
  */
 final readonly class Config
 {
+    private const array ENVS = ['prod', 'dev', 'test'];
+
     /** @param array{host: string, port: int, name: string, user: string, pass: string} $db */
     public function __construct(
         public string $env,
@@ -18,8 +20,21 @@ final readonly class Config
         public array $db,
         public string $root,
     ) {
-        if (strlen($secret) < 32) {
-            throw new \RuntimeException('config: secret должен быть не короче 32 символов');
+        if (!in_array($env, self::ENVS, true)) {
+            // Опечатка («production») иначе тихо делала бы сайт «не prod» — с display_errors.
+            throw new \RuntimeException('config: env должен быть одним из ' . implode(', ', self::ENVS));
+        }
+        // Только видимые ASCII-символы: заглушка из config.example.php (кириллица) длиннее 32 байт,
+        // и без этой проверки забытая заглушка — публичный секрет подписи cookie.
+        if (preg_match('/^[\x21-\x7e]{32,}$/D', $secret) !== 1) {
+            throw new \RuntimeException('config: secret — не короче 32 видимых ASCII-символов (например, 64 hex)');
+        }
+        // Origin сравнивается с заголовком Origin побайтно: только схема, хост и порт, без пути и «/» в конце.
+        if (preg_match('#^https?://[a-z0-9.-]+(:\d{1,5})?$#D', $origin) !== 1) {
+            throw new \RuntimeException('config: origin — вида https://example.com, без пути');
+        }
+        if ($env === 'prod' && !str_starts_with($origin, 'https://')) {
+            throw new \RuntimeException('config: origin боевого сайта — только https (иначе cookie без Secure и без HSTS)');
         }
     }
 

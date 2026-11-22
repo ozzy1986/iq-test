@@ -67,4 +67,51 @@ final class ConcurrentCheckoutTest extends TestCase
         );
         self::assertSame(1, Fixtures::count($db, 'subscriptions', $profile));
     }
+
+    /**
+     * Первые оплаты РАЗНЫХ профилей одновременно. Именованная блокировка у каждого своя и их не разделяет.
+     * SELECT … FOR UPDATE несуществующей строки подписки берёт gap-блокировку; у пустой таблицы (или у
+     * соседних uuid) промежуток общий, и две вставки после списания упираются друг в друга — deadlock,
+     * откат одной транзакции уже после того, как провайдер списал деньги. Должны пройти все.
+     */
+    public function testParallelFirstPaymentsOfDifferentProfilesDoNotDeadlock(): void
+    {
+        $app = TestApp::boot();
+        $db = $app->get(Database::class);
+        $pairs = [];
+        for ($i = 0; $i < self::WORKERS; $i++) {
+            $profile = Uuid::v4();
+            $pairs[] = [Fixtures::finishedSession($db, $profile), $profile];
+        }
+
+        $dir = sys_get_temp_dir() . '/iq-race-' . Uuid::v4();
+        mkdir($dir);
+        $log = "$dir/charges.log";
+        touch($log);
+        $startAt = microtime(true) + 2.0;
+
+        $procs = [];
+        foreach ($pairs as $i => [$session, $profile]) {
+            $cmd = [PHP_BINARY, __DIR__ . '/checkout_worker.php', $session, $profile, Uuid::v4(), $log, sprintf('%.6F', $startAt)];
+            $proc = proc_open($cmd, [1 => ['file', "$dir/out$i", 'w'], 2 => ['file', "$dir/err$i", 'w']], $pipes, null, getenv());
+            self::assertIsResource($proc);
+            $procs[$i] = $proc;
+        }
+        $failures = [];
+        foreach ($procs as $i => $proc) {
+            if (proc_close($proc) !== 0) {
+                $failures[] = "процесс $i: " . file_get_contents("$dir/out$i") . file_get_contents("$dir/err$i");
+            }
+        }
+        $charges = array_values(array_filter(explode("\n", (string) file_get_contents($log))));
+        array_map('unlink', glob("$dir/*") ?: []);
+        rmdir($dir);
+
+        self::assertSame([], $failures);
+        self::assertCount(self::WORKERS, $charges);
+        foreach ($pairs as [, $profile]) {
+            self::assertSame(1, Fixtures::count($db, 'payments', $profile));
+            self::assertSame(1, Fixtures::count($db, 'subscriptions', $profile));
+        }
+    }
 }
