@@ -14,19 +14,33 @@ namespace Iq\Test;
  */
 final class NumericSeries
 {
-    /** Типы рядов по уровням сложности. Имя типа попадает в данные задания — по нему идёт калибровка. */
+    /**
+     * Типы рядов по уровням сложности. Имя типа попадает в данные задания — по нему идёт калибровка,
+     * поэтому существующие имена не меняются, новые добавляются в конец списка уровня.
+     */
     public const array KINDS = [
         1 => ['arith', 'geom'],
         2 => ['alt', 'grow', 'sq'],
-        3 => ['dbl', 'fib', 'mix'],
-        4 => ['rec', 'second', 'triple'],
-        5 => ['ops', 'fact', 'trib', 'sqd'],
+        3 => ['dbl', 'fib', 'mix', 'pron'],
+        4 => ['rec', 'second', 'triple', 'cube', 'inter'],
+        5 => ['ops', 'fact', 'trib', 'sqd', 'primes', 'recinc', 'mix2'],
     ];
 
-    /** @return NumQuestion */
-    public static function build(Rng $rng, int $d): array
+    private const array PRIMES = [2, 3, 5, 7, 11, 13, 17, 19, 23];
+
+    /**
+     * Ряд заданной сложности по правилу, которого ещё нет в $avoid (повтор правила в тесте — повтор задания).
+     *
+     * @param list<string> $avoid
+     * @return NumQuestion
+     */
+    public static function build(Rng $rng, int $d, array $avoid = []): array
     {
-        $kind = $rng->choice(self::KINDS[$d]);
+        $kinds = array_values(array_diff(self::KINDS[$d] ?? throw new \InvalidArgumentException("Нет рядов сложности $d"), $avoid));
+        if ($kinds === []) {
+            throw new \LogicException("Не осталось новых правил рядов сложности $d");
+        }
+        $kind = $rng->choice($kinds);
         [$seq, $explain] = self::rule($rng, $d, $kind);
         $n = count($seq);
         $answer = $seq[$n - 1];
@@ -137,6 +151,15 @@ final class NumericSeries
             }
             return [$seq, 'Каждое число равно сумме двух предыдущих.'];
         }
+        if ($kind === 'pron') {
+            $n = $rng->int(1, 5);
+            $seq = [];
+            for ($i = 0; $i < 6; $i++) {
+                $seq[] = ($n + $i) * ($n + $i + 1);
+            }
+            return [$seq, "Это произведения соседних чисел: {$n}×" . ($n + 1) . ', ' . ($n + 1) . '×' . ($n + 2) . ', '
+                . ($n + 2) . '×' . ($n + 3) . '…'];
+        }
         $a = $rng->int(1, 5);
         $b = $rng->int(10, 20);
         $p = $rng->int(2, 4);
@@ -174,6 +197,25 @@ final class NumericSeries
             }
             return [$seq, "Прибавка растёт на {$step}: +{$first}, +" . ($first + $step) . ', +' . ($first + 2 * $step) . '…'];
         }
+        if ($kind === 'cube') {
+            $n = $rng->int(1, 3);
+            $seq = [];
+            for ($i = 0; $i < 5; $i++) {
+                $seq[] = ($n + $i) ** 3;
+            }
+            return [$seq, "Это кубы чисел подряд: {$n}³, " . ($n + 1) . '³, ' . ($n + 2) . '³…'];
+        }
+        if ($kind === 'inter') {
+            $a = $rng->int(1, 4);
+            $b = $rng->int(5, 15);
+            $k = $rng->int(3, 9);
+            $seq = [];
+            for ($i = 0; $i < 9; $i++) {
+                $seq[] = $i % 2 === 0 ? $a * 2 ** intdiv($i, 2) : $b + $k * intdiv($i, 2);
+            }
+            return [$seq, 'Чередуются два ряда: числа на нечётных местах каждый раз удваиваются, '
+                . "на чётных — растут на $k. Следующее число — из первого ряда."];
+        }
         $a = $rng->int(2, 3);
         $k = $rng->int(1, 2);
         $seq = [$a];
@@ -210,12 +252,40 @@ final class NumericSeries
             }
             return [$seq, 'Каждое число равно сумме трёх предыдущих.'];
         }
-        $a = $rng->int(1, 6);
-        $seq = [$a];
-        for ($i = 1; $i < 6; $i++) {
-            $seq[] = self::last($seq) + $i * $i;
+        if ($kind === 'sqd') {
+            $a = $rng->int(1, 6);
+            $seq = [$a];
+            for ($i = 1; $i < 6; $i++) {
+                $seq[] = self::last($seq) + $i * $i;
+            }
+            return [$seq, 'Прибавляются квадраты подряд: +1, +4, +9, +16, +25.'];
         }
-        return [$seq, 'Прибавляются квадраты подряд: +1, +4, +9, +16, +25.'];
+        if ($kind === 'primes') {
+            $from = $rng->int(0, 2);
+            $steps = array_slice(self::PRIMES, $from, 6);
+            $seq = [$rng->int(1, 10)];
+            foreach ($steps as $p) {
+                $seq[] = self::last($seq) + $p;
+            }
+            return [$seq, 'Прибавляются простые числа по порядку: +' . implode(', +', $steps) . '.'];
+        }
+        if ($kind === 'recinc') {
+            $seq = [$rng->int(1, 4)];
+            for ($i = 1; $i < 6; $i++) {
+                $seq[] = self::last($seq) * 2 + $i;
+            }
+            return [$seq, 'Каждое число — удвоенное предыдущее плюс номер шага: ×2+1, ×2+2, ×2+3, ×2+4, ×2+5.'];
+        }
+        // mix2: квадраты на нечётных местах и убывающая арифметическая прогрессия на чётных.
+        $m = $rng->int(2, 4);
+        $b = $rng->int(30, 45);
+        $k = $rng->int(2, 5);
+        $seq = [];
+        for ($i = 0; $i < 9; $i++) {
+            $seq[] = $i % 2 === 0 ? ($m + intdiv($i, 2)) ** 2 : $b - $k * intdiv($i, 2);
+        }
+        return [$seq, "Чередуются два ряда: на нечётных местах — квадраты чисел подряд ({$m}², " . ($m + 1) . '², '
+            . ($m + 2) . "²…), на чётных — числа, убывающие на $k. Следующее число — из первого ряда."];
     }
 
     /** @param list<int> $seq */

@@ -20,6 +20,9 @@ namespace Iq\Test;
  */
 final class Generator
 {
+    /** Позиции в схеме визуальных заданий (Categories::BLUEPRINT['pattern']), где стоит стрелка: уровни 2 и 4. */
+    private const array ARROW_SLOTS = [4, 8];
+
     /**
      * Детерминированно по seed собирает тест; порядок — от простых заданий к сложным.
      *
@@ -30,11 +33,14 @@ final class Generator
         $rng = new Rng($seed);
         $items = [];
         foreach (Categories::BLUEPRINT as $cat => $difficulties) {
+            // Уже выданные в категории типы: второй ряд по тому же правилу или та же матрица
+            // воспринимаются как повтор задания, поэтому каждый следующий выбирается из оставшихся.
+            $used = [];
             foreach ($difficulties as $slot => $d) {
-                $q = match ($cat) {
-                    'pattern' => self::pattern($rng, $d, $slot),
-                    'num' => NumericSeries::build($rng, $d),
-                    default => self::text($rng, $d, $cat),
+                [$q, $used[]] = match ($cat) {
+                    'pattern' => self::pattern($rng, $d, $slot, $used),
+                    'num' => self::typed(NumericSeries::build($rng, $d, $used)),
+                    default => self::typed(self::text($rng, $d, $cat, $used)),
                 };
                 // kind — тип задания («num:3:fib»): единица, по которой калибруется сложность.
                 $q = [...$q, 'kind' => "$cat:$d:{$q['kind']}", 'cat' => $cat, 'difficulty' => $d];
@@ -78,19 +84,36 @@ final class Generator
     }
 
     /**
-     * В части слотов вместо матрицы — ряд со стрелкой: разнообразие форматов.
+     * Задание и его тип для проверки повторов (у рядов и текстовых заданий тип — это kind).
      *
-     * @return FigQuestion
+     * @template Q of array{kind: string}
+     * @param Q $q
+     * @return array{Q, string}
      */
-    private static function pattern(Rng $rng, int $d, int $slot): array
+    private static function typed(array $q): array
     {
-        return ($d === 2 && $slot === 4) || ($d === 4 && $slot === 9) ? Matrix::arrows($rng, $d) : Matrix::matrix($rng, $d);
+        return [$q, $q['kind']];
     }
 
-    /** @return TextQuestion */
-    private static function text(Rng $rng, int $d, string $cat): array
+    /**
+     * В части слотов вместо матрицы — ряд со стрелкой: разнообразие форматов.
+     * Тип матрицы — её набор правил: матрицы с одинаковым набором выглядят как одно и то же задание.
+     *
+     * @param list<string> $used
+     * @return array{FigQuestion, string}
+     */
+    private static function pattern(Rng $rng, int $d, int $slot, array $used): array
     {
-        $item = $cat === 'logic' ? Bank::logic($rng, $d) : Bank::verbal($rng, $d);
+        return in_array($slot, self::ARROW_SLOTS, true) ? [Matrix::arrows($rng, $d), "arrows:$d"] : Matrix::matrix($rng, $d, $used);
+    }
+
+    /**
+     * @param list<string> $used
+     * @return TextQuestion
+     */
+    private static function text(Rng $rng, int $d, string $cat, array $used): array
+    {
+        $item = $cat === 'logic' ? Bank::logic($rng, $d, $used) : Bank::verbal($rng, $d, $used);
 
         return [
             'kind' => $item['kind'],

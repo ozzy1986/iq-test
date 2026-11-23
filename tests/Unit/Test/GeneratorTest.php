@@ -15,8 +15,11 @@ final class GeneratorTest extends TestCase
 {
     private const int SEEDS = 300;
     private const array LOGIC_KINDS = [
-        'order3', 'weekday', 'order4', 'pen', 'day_shift', 'machines', 'syllogism', 'socks',
-        'age', 'lilies', 'tournament', 'liar', 'coins', 'snail',
+        'order3', 'weekday', 'clock', 'siblings',
+        'order4', 'pen', 'day_shift', 'queue', 'posts',
+        'machines', 'syllogism', 'socks', 'cut', 'brick',
+        'age', 'lilies', 'tournament', 'scales', 'work',
+        'liar', 'coins', 'snail', 'knights', 'bench',
     ];
 
     /** @var array<string, list<string>>|null */
@@ -106,8 +109,74 @@ final class GeneratorTest extends TestCase
                 };
             }
         }
-        self::assertSame(['matrix', 'arrows'], array_keys($seen['pattern']));
-        self::assertCount(15, $seen['num']);
+        self::assertEqualsCanonicalizing(['matrix', 'arrows'], array_keys($seen['pattern']));
+        self::assertCount(count(array_merge(...array_values(NumericSeries::KINDS))), $seen['num']);
+    }
+
+    public function testBlueprintHasHardTop(): void
+    {
+        $perLevel = array_fill(1, 5, 0);
+        $total = 0;
+        foreach (Categories::BLUEPRINT as $ds) {
+            $sorted = $ds;
+            sort($sorted);
+            self::assertSame($sorted, $ds, 'в схеме сложности идут по возрастанию');
+            foreach ($ds as $d) {
+                $perLevel[$d]++;
+                $total++;
+            }
+        }
+        self::assertSame(Categories::TOTAL, $total);
+        self::assertGreaterThanOrEqual(6, $perLevel[5], 'сложных (5) должно быть не меньше 6');
+        self::assertGreaterThanOrEqual(6, $perLevel[4], 'заданий сложности 4 должно быть не меньше 6');
+        self::assertGreaterThanOrEqual(4, $perLevel[1], 'разминка из лёгких заданий остаётся');
+        for ($seed = 1; $seed <= 200; $seed++) {
+            $got = array_count_values(array_column(Generator::build($seed), 'difficulty'));
+            ksort($got);
+            self::assertSame($perLevel, $got, "seed $seed");
+        }
+    }
+
+    /** Первое задание показывают на главной — оно всегда самое лёгкое. */
+    public function testFirstQuestionIsEasy(): void
+    {
+        for ($seed = 0; $seed < 500; $seed++) {
+            self::assertSame(1, Generator::build($seed)[0]['difficulty'], "seed $seed");
+        }
+    }
+
+    /**
+     * Внутри одного теста не повторяются ни типы заданий (правило ряда, шаблон логики, вербальное задание,
+     * набор правил матрицы), ни содержимое.
+     */
+    public function testNoRepeatsWithinTest(): void
+    {
+        for ($seed = 1; $seed <= 2000; $seed++) {
+            $kinds = [];
+            $contents = [];
+            foreach (Generator::build($seed) as $q) {
+                $kinds[] = self::typeOf($q);
+                $contents[] = json_encode([$q['prompt'], $q['series'] ?? null, $q['figure'] ?? null, $q['options']], JSON_THROW_ON_ERROR);
+            }
+            self::assertSame(array_unique($kinds), $kinds, "seed $seed: повтор типа задания");
+            self::assertSame(array_unique($contents), $contents, "seed $seed: повтор задания");
+        }
+    }
+
+    /**
+     * Тип задания для проверки повторов. У матриц — ещё и набор «признак — правило» из пояснения
+     * (два латинских квадрата для человека неразличимы, поэтому оба считаются одним правилом).
+     *
+     * @param array{kind: string, cat: string, explain: string} $q
+     */
+    private static function typeOf(array $q): string
+    {
+        if (!str_ends_with($q['kind'], ':matrix')) {
+            return $q['kind'];
+        }
+        $parts = explode('; ', substr($q['explain'], strlen('Правила: '), -1));
+        sort($parts);
+        return $q['kind'] . '|' . implode('; ', $parts);
     }
 
     public function testOptionsAreUnique(): void
@@ -171,8 +240,30 @@ final class GeneratorTest extends TestCase
             'fact' => $l * ($n + 1),
             'trib' => $l + $p + $s[$n - 3],
             'sqd' => $l + $n ** 2,
+            'pron' => $l + ($l - $p) + 2,
+            'cube' => ((int) round($l ** (1 / 3)) + 1) ** 3,
+            'inter' => $s[6] * intdiv($s[2], $s[0]),
+            'primes' => $l + self::nextPrime($l - $p),
+            'recinc' => 2 * $l + $n,
+            'mix2' => ((int) round(sqrt($s[6])) + 1) ** 2,
             default => self::fail("неизвестный тип $name"),
         };
+    }
+
+    private static function nextPrime(int $n): int
+    {
+        for ($k = $n + 1;; $k++) {
+            $prime = $k > 1;
+            for ($i = 2; $i * $i <= $k; $i++) {
+                if ($k % $i === 0) {
+                    $prime = false;
+                    break;
+                }
+            }
+            if ($prime) {
+                return $k;
+            }
+        }
     }
 
     public function testMatricesAreConsistent(): void
@@ -181,7 +272,10 @@ final class GeneratorTest extends TestCase
             'одинаково во всей строке' => 'row',
             'одинаково во всём столбце' => 'col',
             'по одному разу' => 'latin',
-            'столько фигур' => 'sum',
+            'сколько в первых двух вместе' => 'sum',
+            'сколько в двух верхних вместе' => 'sumCol',
+            'на сколько в первой больше' => 'sub',
+            'на сколько в верхней больше' => 'subCol',
         ];
         $matrices = 0;
         for ($seed = 1; $seed <= self::SEEDS; $seed++) {
@@ -253,8 +347,24 @@ final class GeneratorTest extends TestCase
                 return $distinct($g[0]) && $distinct($g[1]) && $distinct($g[2])
                     && $distinct($col(0)) && $distinct($col(1)) && $distinct($col(2));
             case 'sum':
+            case 'sub':
                 foreach ($g as $row) {
-                    if (!is_int($row[0]) || !is_int($row[1]) || $row[0] + $row[1] !== $row[2]) {
+                    if (!is_int($row[0]) || !is_int($row[1]) || !is_int($row[2])) {
+                        return false;
+                    }
+                    if ($rule === 'sum' ? $row[0] + $row[1] !== $row[2] : $row[0] - $row[1] !== $row[2] || $row[2] < 1) {
+                        return false;
+                    }
+                }
+                return true;
+            case 'sumCol':
+            case 'subCol':
+                for ($c = 0; $c < 3; $c++) {
+                    [$top, $mid, $low] = $col($c);
+                    if (!is_int($top) || !is_int($mid) || !is_int($low)) {
+                        return false;
+                    }
+                    if ($rule === 'sumCol' ? $top + $mid !== $low : $top - $mid !== $low || $low < 1) {
                         return false;
                     }
                 }

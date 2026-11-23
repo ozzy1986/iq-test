@@ -20,11 +20,21 @@ final class BankTest extends TestCase
 
     /** Шаблоны логики по сложности. Имя (kind) — имя шаблона без ведущего подчёркивания. */
     private const array LOGIC_KINDS = [
-        1 => ['order3', 'weekday'],
-        2 => ['order4', 'pen', 'day_shift'],
-        3 => ['machines', 'syllogism', 'socks'],
-        4 => ['age', 'lilies', 'tournament'],
-        5 => ['liar', 'coins', 'snail'],
+        1 => ['order3', 'weekday', 'clock', 'siblings'],
+        2 => ['order4', 'pen', 'day_shift', 'queue', 'posts'],
+        3 => ['machines', 'syllogism', 'socks', 'cut', 'brick'],
+        4 => ['age', 'lilies', 'tournament', 'scales', 'work'],
+        5 => ['liar', 'coins', 'snail', 'knights', 'bench'],
+    ];
+
+    /**
+     * Первые 15 вербальных заданий: [сложность, верный ответ]. Индекс входит в kind для калибровки,
+     * поэтому смысл заданий по этим индексам меняться не должен.
+     */
+    private const array FIRST_VERBAL = [
+        [1, 'Морковь'], [1, 'Чашка'], [1, 'конуре'], [2, 'еде'], [2, 'направлению'], [2, 'Флейта'],
+        [3, 'постоянный'], [3, 'пьесе'], [3, 'Луна'], [4, 'подробно'], [4, 'краткий'], [4, 'скальпелю'],
+        [5, 'преступлению'], [5, 'Роман'], [5, 'мимолётный'],
     ];
 
     /** Календарь — независимый эталон, а не копия из банка. */
@@ -68,6 +78,71 @@ final class BankTest extends TestCase
         }
     }
 
+    public function testVerbalBankIsLargeAndWellFormed(): void
+    {
+        $perLevel = array_fill(1, 5, 0);
+        $prompts = [];
+        foreach (Bank::VERBAL as $index => [$level, $prompt, $answers, $right, $explain]) {
+            self::assertArrayHasKey($level, $perLevel, "v$index");
+            $perLevel[$level]++;
+            self::assertCount(5, $answers, "v$index: пять вариантов");
+            self::assertSame($answers, array_values(array_unique($answers)), "v$index: варианты повторяются");
+            self::assertCount(1, array_keys($answers, $right, true), "v$index: верный ответ ровно один раз");
+            self::assertNotSame('', trim($explain), "v$index: нет пояснения");
+            self::assertMatchesRegularExpression('/[?…]$/u', $prompt, "v$index");
+            $key = $prompt . '|' . implode('|', $answers);
+            self::assertArrayNotHasKey($key, $prompts, "v$index дублирует другое задание");
+            $prompts[$key] = $index;
+        }
+        foreach ($perLevel as $level => $count) {
+            self::assertGreaterThanOrEqual(12, $count, "вербальных заданий сложности $level меньше 12");
+        }
+        self::assertGreaterThanOrEqual(60, count(Bank::VERBAL));
+    }
+
+    public function testOldVerbalIndexesKeepTheirMeaning(): void
+    {
+        foreach (self::FIRST_VERBAL as $index => [$level, $right]) {
+            self::assertSame($level, Bank::VERBAL[$index][0], "v$index");
+            self::assertSame($right, Bank::VERBAL[$index][3], "v$index");
+        }
+    }
+
+    /** «Северу» тоже можно было счесть верным ответом — такого варианта больше нет. */
+    public function testCompassItemHasSingleAnswer(): void
+    {
+        [, $prompt, $answers, $right] = Bank::VERBAL[4];
+        self::assertStringContainsString('компас', $prompt);
+        self::assertContains($right, $answers);
+        foreach (Bank::VERBAL as [, , $options]) {
+            self::assertNotContains('северу', $options);
+        }
+        self::assertCount(5, $answers);
+    }
+
+    #[DataProvider('difficulties')]
+    public function testAvoidedItemsAreNotPicked(int $difficulty): void
+    {
+        $all = [];
+        foreach (Bank::VERBAL as $index => [$level]) {
+            if ($level === $difficulty) {
+                $all[] = "v$index";
+            }
+        }
+        $avoid = array_slice($all, 0, count($all) - 1);
+        $logicAvoid = array_slice(self::LOGIC_KINDS[$difficulty], 1);
+        for ($seed = 0; $seed < 50; $seed++) {
+            self::assertSame($all[count($all) - 1], Bank::verbal(new Rng($seed), $difficulty, $avoid)['kind']);
+            self::assertSame(self::LOGIC_KINDS[$difficulty][0], Bank::logic(new Rng($seed), $difficulty, $logicAvoid)['kind']);
+        }
+    }
+
+    public function testAvoidingEverythingFails(): void
+    {
+        $this->expectException(\LogicException::class);
+        Bank::logic(new Rng(1), 1, self::LOGIC_KINDS[1]);
+    }
+
     #[DataProvider('difficulties')]
     public function testEveryVerbalItemIsReachable(int $difficulty): void
     {
@@ -91,6 +166,7 @@ final class BankTest extends TestCase
     #[DataProvider('difficulties')]
     public function testLogicItemsAreWellFormed(int $difficulty): void
     {
+        self::assertGreaterThanOrEqual(4, count(self::LOGIC_KINDS[$difficulty]));
         for ($seed = 0; $seed < self::SEEDS; $seed++) {
             $q = Bank::logic(new Rng($seed), $difficulty);
             self::assertContains($q['kind'], self::LOGIC_KINDS[$difficulty]);
@@ -205,6 +281,36 @@ final class BankTest extends TestCase
                 break;
             case 'snail':
                 $this->assertSnail($q);
+                break;
+            case 'clock':
+                $this->assertClock($q);
+                break;
+            case 'siblings':
+                $this->assertSiblings($q);
+                break;
+            case 'queue':
+                $this->assertQueue($q);
+                break;
+            case 'posts':
+                $this->assertPosts($q);
+                break;
+            case 'cut':
+                $this->assertCut($q);
+                break;
+            case 'brick':
+                $this->assertBrick($q);
+                break;
+            case 'scales':
+                $this->assertScales($q);
+                break;
+            case 'work':
+                $this->assertWork($q);
+                break;
+            case 'knights':
+                $this->assertKnights($q);
+                break;
+            case 'bench':
+                $this->assertBench($q);
                 break;
             default:
                 self::fail("Нет проверки для $kind");
@@ -382,11 +488,11 @@ final class BankTest extends TestCase
     private function assertCoins(array $q): void
     {
         $m = self::parse('/Среди (\d+) одинаковых/u', $q['prompt']);
-        $weighings = match ((int) $m[1]) {
-            9 => 2,
-            27 => 3,
-            default => self::fail('Неизвестное число монет'),
-        };
+        // k взвешиваний различают не больше 3^k монет (каждое делит подозрительные на три кучки).
+        $weighings = 0;
+        for ($reach = 1; $reach < (int) $m[1]; $reach *= 3) {
+            $weighings++;
+        }
         self::assertSame((string) $weighings, $q['options'][$q['correct']]);
     }
 
@@ -406,6 +512,190 @@ final class BankTest extends TestCase
             $day++;
         }
         self::assertSame((string) $day, $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertClock(array $q): void
+    {
+        $m = self::parse('/^\S+ начался в (\d{1,2}):(\d\d) и продолжался (\d) ч (\d{1,2}) мин\. Во сколько он закончился\?$/u', $q['prompt']);
+        $end = ((int) $m[1] * 60 + (int) $m[2] + (int) $m[3] * 60 + (int) $m[4]) % (24 * 60);
+        self::assertSame(sprintf('%d:%02d', intdiv($end, 60), $end % 60), $q['options'][$q['correct']]);
+        foreach ($q['options'] as $option) {
+            self::assertMatchesRegularExpression('/^\d{1,2}:\d\d$/', $option);
+        }
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertSiblings(array $q): void
+    {
+        $m = self::parse('/^У \S+ (\d) брат(?:а)? и (\d) сестр(?:а|ы)\. Сколько всего детей в семье\?$/u', $q['prompt']);
+        // Сама девочка тоже ребёнок в этой семье.
+        self::assertSame((string) ((int) $m[1] + (int) $m[2] + 1), $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertQueue(array $q): void
+    {
+        $m = self::parse('/^В очереди \S+ стоит на (\d+)-м месте спереди и на (\d+)-м месте сзади\. Сколько человек в очереди\?$/u', $q['prompt']);
+        self::assertSame((string) ((int) $m[1] + (int) $m[2] - 1), $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertPosts(array $q): void
+    {
+        $m = self::parse('/^Вдоль дорожки длиной (\d+) м поставили столбики через каждые (\d+) м, включая оба конца\. Сколько всего столбиков\?$/u', $q['prompt']);
+        self::assertSame(0, (int) $m[1] % (int) $m[2]);
+        self::assertSame((string) (intdiv((int) $m[1], (int) $m[2]) + 1), $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertCut(array $q): void
+    {
+        $m = self::parse('/^Чтобы распилить бревно на 2 части, нужно (\d+) мин\. Сколько минут нужно, чтобы распилить такое же бревно на (\d+) част(?:и|ей)\?$/u', $q['prompt']);
+        self::assertSame((string) ((int) $m[1] * ((int) $m[2] - 1)), $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertBrick(array $q): void
+    {
+        $m = self::parse('/^Кирпич весит (\d+) кг и ещё полкирпича\. Сколько килограммов весит кирпич\?$/u', $q['prompt']);
+        // x = n + x/2  =>  x = 2n
+        self::assertSame((string) (2 * (int) $m[1]), $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertScales(array $q): void
+    {
+        $m = self::parse('/^(\d+) \S+ весят столько же, сколько (\d+) \S+\. (\d+) \S+ — столько же, сколько одна дыня\. Сколько яблок уравновесят (\d+) дын(?:и|ь)\?$/u', $q['prompt']);
+        $apples = (int) $m[1];
+        $pears = (int) $m[2];
+        $total = (int) $m[4] * (int) $m[3] * $apples;
+        self::assertSame(0, $total % $pears);
+        self::assertSame((string) intdiv($total, $pears), $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertWork(array $q): void
+    {
+        $m = self::parse('/^\S+ красит забор за (\d+) ч, а \S+ — за (\d+) ч\. За сколько часов они покрасят забор, если будут работать вместе\?$/u', $q['prompt']);
+        $a = (int) $m[1];
+        $b = (int) $m[2];
+        self::assertSame(0, $a * $b % ($a + $b));
+        self::assertSame((string) intdiv($a * $b, $a + $b), $q['options'][$q['correct']]);
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertKnights(array $q): void
+    {
+        $m = self::parse('/Встретились трое: (\S+), (\S+) и (\S+)\. \1 говорит: «([^»]+)»\. \2 говорит: «([^»]+)»\. \3 говорит: «([^»]+)»\. Сколько среди них рыцарей\?$/u', $q['prompt']);
+        $names = [$m[1], $m[2], $m[3]];
+        $said = [$m[4], $m[5], $m[6]];
+        $solutions = [];
+        for ($mask = 0; $mask < 8; $mask++) {
+            $knight = [];
+            foreach ($names as $i => $name) {
+                $knight[$name] = ($mask >> $i & 1) === 1;
+            }
+            $ok = true;
+            foreach ($names as $i => $speaker) {
+                if (self::statementHolds($said[$i], $knight) !== $knight[$speaker]) {
+                    $ok = false;
+                }
+            }
+            if ($ok) {
+                $solutions[] = count(array_filter($knight));
+            }
+        }
+        self::assertCount(1, $solutions, 'у задачи должно быть ровно одно решение: ' . $q['prompt']);
+        $word = ['Ни одного', 'Один', 'Двое', 'Все трое'][$solutions[0]];
+        self::assertSame($word, $q['options'][$q['correct']]);
+    }
+
+    /** @param array<string, bool> $knight */
+    private static function statementHolds(string $text, array $knight): bool
+    {
+        $count = count(array_filter($knight));
+        if (preg_match('/^(\S+) — (лжец|рыцарь)$/u', $text, $m) === 1) {
+            return $knight[$m[1]] === ($m[2] === 'рыцарь');
+        }
+        if (preg_match('/^(\S+) и (\S+) (одного|разного) типа$/u', $text, $m) === 1) {
+            return ($knight[$m[1]] === $knight[$m[2]]) === ($m[3] === 'одного');
+        }
+        return match ($text) {
+            'Среди нас ровно один рыцарь' => $count === 1,
+            'Среди нас ровно два рыцаря' => $count === 2,
+            'Мы все лжецы' => $count === 0,
+            'Среди нас хотя бы один лжец' => $count < 3,
+            default => self::fail("Неизвестное утверждение «{$text}»"),
+        };
+    }
+
+    /** @param array{kind: string, prompt: string, options: list<string>, correct: int, explain: string} $q */
+    private function assertBench(array $q): void
+    {
+        $intro = self::parse('/^Пятеро друзей — (\S+), (\S+), (\S+), (\S+) и (\S+) — сели в ряд на скамейку\. (.+) Кто сидит на (\d)-м месте слева\?$/u', $q['prompt']);
+        $names = [$intro[1], $intro[2], $intro[3], $intro[4], $intro[5]];
+        $asked = (int) $intro[7] - 1;
+        $clues = preg_split('/(?<=\.) /u', $intro[6]);
+        self::assertIsArray($clues);
+        self::assertGreaterThanOrEqual(3, count($clues), 'слишком мало условий');
+        $answers = [];
+        foreach (self::permutations($names) as $row) {
+            $pos = array_flip($row);
+            $fits = true;
+            foreach ($clues as $clue) {
+                $fits = $fits && self::seatClueHolds($clue, $pos);
+            }
+            if ($fits) {
+                $answers[$row[$asked]] = true;
+            }
+        }
+        self::assertCount(1, $answers, 'ответ должен определяться однозначно: ' . $q['prompt']);
+        self::assertSame(array_key_first($answers), $q['options'][$q['correct']]);
+    }
+
+    /** @param array<string, int> $pos место каждого (0 — слева) */
+    private static function seatClueHolds(string $clue, array $pos): bool
+    {
+        if (preg_match('/^(\S+) сидит левее, чем (\S+)\.$/u', $clue, $m) === 1) {
+            return $pos[$m[1]] < $pos[$m[2]];
+        }
+        if (preg_match('/^(\S+) и (\S+) сидят рядом\.$/u', $clue, $m) === 1) {
+            return abs($pos[$m[1]] - $pos[$m[2]]) === 1;
+        }
+        if (preg_match('/^(\S+) и (\S+) не сидят рядом\.$/u', $clue, $m) === 1) {
+            return abs($pos[$m[1]] - $pos[$m[2]]) !== 1;
+        }
+        if (preg_match('/^(\S+) сидит с краю\.$/u', $clue, $m) === 1) {
+            return in_array($pos[$m[1]], [0, 4], true);
+        }
+        if (preg_match('/^(\S+) сидит не с краю\.$/u', $clue, $m) === 1) {
+            return !in_array($pos[$m[1]], [0, 4], true);
+        }
+        if (preg_match('/^(\S+) сидит на (\d)-м месте слева\.$/u', $clue, $m) === 1) {
+            return $pos[$m[1]] === (int) $m[2] - 1;
+        }
+        self::fail("Неизвестное условие «{$clue}»");
+    }
+
+    /**
+     * @param list<string> $items
+     * @return list<list<string>>
+     */
+    private static function permutations(array $items): array
+    {
+        if (count($items) <= 1) {
+            return [$items];
+        }
+        $out = [];
+        foreach ($items as $i => $item) {
+            $rest = $items;
+            unset($rest[$i]);
+            foreach (self::permutations(array_values($rest)) as $tail) {
+                $out[] = [$item, ...$tail];
+            }
+        }
+        return $out;
     }
 
     /** @param list<string> $options */
