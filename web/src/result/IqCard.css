@@ -1,0 +1,22 @@
+.iqcard { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; position: relative;
+  padding: 28px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+  box-shadow: var(--shadow-soft); }
+.iqcard-num { margin: 0; font-size: clamp(84px, 26vw, 112px); line-height: 1; font-weight: 500;
+  letter-spacing: -0.05em; color: var(--accent); font-variant-numeric: tabular-nums; }
+.iqcard-num small { font-size: 0.24em; font-weight: 500; letter-spacing: 0; color: var(--text-muted);
+  margin-left: 6px; vertical-align: 0.9em; }
+.iqcard-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.iqcard-bell { width: 100%; max-width: 360px; height: auto; overflow: visible; margin-top: 4px; }
+.iqcard-area { fill: var(--accent-soft); }
+.iqcard-line { fill: none; stroke: var(--accent); stroke-width: 2.5; stroke-linecap: round; stroke-linejoin: round;
+  stroke-dasharray: 1; stroke-dashoffset: 1; animation: iqcard-draw 1.2s cubic-bezier(0.2, 0.7, 0.2, 1) forwards; }
+.iqcard-mark { stroke: var(--accent); stroke-width: 1.5; stroke-dasharray: 3 3; }
+.iqcard-dot { fill: var(--accent); stroke: var(--surface); stroke-width: 2.5; }
+.iqcard-tag rect { fill: var(--accent); }
+.iqcard-tag text { fill: var(--on-accent); font-size: 10px; font-weight: 600; }
+.iqcard-tick { fill: var(--text-faint); font-size: 10px; font-variant-numeric: tabular-nums; }
+.iqcard-pct { margin: 4px 0 0; font-size: 17px; color: var(--text); }
+.iqcard-title { margin-top: 4px; }
+.iqcard-text { color: var(--text-muted); max-width: 44ch; text-wrap: pretty; }
+@keyframes iqcard-draw { to { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .iqcard-line { animation: none; stroke-dashoffset: 0; } }
