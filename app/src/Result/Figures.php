@@ -14,6 +14,8 @@ namespace Iq\Result;
  */
 final class Figures
 {
+    public const int MAX_DISTANCE = 15;
+
     /**
      * Охват: от «массовых» фигур около 90–110 до гениев за 180.
      * Набор отсортирован по IQ для удобства чтения, но порядок на результат не влияет.
@@ -21,14 +23,6 @@ final class Figures
      * @var list<array{name: string, years: string, field: string, iq: int}>
      */
     private const PEOPLE = [
-        ['name' => 'Элвис Пресли', 'years' => '1935–1977', 'field' => 'певец', 'iq' => 90],
-        ['name' => 'Чарли Чаплин', 'years' => '1889–1977', 'field' => 'актёр', 'iq' => 100],
-        ['name' => 'Ганс Христиан Андерсен', 'years' => '1805–1875', 'field' => 'писатель', 'iq' => 100],
-        ['name' => 'Мэрилин Монро', 'years' => '1926–1962', 'field' => 'актриса', 'iq' => 105],
-        ['name' => 'Винсент ван Гог', 'years' => '1853–1890', 'field' => 'художник', 'iq' => 105],
-        ['name' => 'Джон Леннон', 'years' => '1940–1980', 'field' => 'музыкант', 'iq' => 110],
-        ['name' => 'Гарри Гудини', 'years' => '1874–1926', 'field' => 'иллюзионист', 'iq' => 110],
-        ['name' => 'Эрнест Хемингуэй', 'years' => '1899–1961', 'field' => 'писатель', 'iq' => 115],
         ['name' => 'Николай Гоголь', 'years' => '1809–1852', 'field' => 'писатель', 'iq' => 120],
         ['name' => 'Рембрандт', 'years' => '1606–1669', 'field' => 'художник', 'iq' => 120],
         ['name' => 'Сергей Рахманинов', 'years' => '1873–1943', 'field' => 'композитор', 'iq' => 120],
@@ -85,7 +79,8 @@ final class Figures
             return [];
         }
 
-        $ranked = self::PEOPLE;
+        // Дальше 15 пунктов «рядом» уже неправда: лучше не показать никого, чем притянуть сравнение.
+        $ranked = array_values(array_filter(self::PEOPLE, static fn (array $p): bool => abs($p['iq'] - $iq) <= self::MAX_DISTANCE));
         usort(
             $ranked,
             static fn (array $a, array $b): int => [abs($a['iq'] - $iq), $a['iq'], $a['name']]
@@ -99,5 +94,11 @@ final class Figures
         );
 
         return $top;
+    }
+
+    /** @return list<array{name: string, years: string, field: string, iq: int}> */
+    public static function all(): array
+    {
+        return self::PEOPLE;
     }
 }

@@ -12,12 +12,12 @@ final class FiguresTest extends TestCase
     /** @return list<array{name: string, years: string, field: string, iq: int}> */
     private function all(): array
     {
-        return Figures::nearest(100, 1000);
+        return Figures::all();
     }
 
     public function testHasAboutFortyFiveFigures(): void
     {
-        self::assertGreaterThanOrEqual(40, count($this->all()));
+        self::assertGreaterThanOrEqual(35, count($this->all()));
     }
 
     public function testNamesAreUnique(): void
@@ -64,7 +64,8 @@ final class FiguresTest extends TestCase
 
     public function testNearestReturnsAllWhenNIsLargerThanData(): void
     {
-        self::assertCount(count($this->all()), Figures::nearest(120, 10000));
+        $near = array_filter($this->all(), static fn (array $p): bool => abs($p['iq'] - 120) <= Figures::MAX_DISTANCE);
+        self::assertCount(count($near), Figures::nearest(120, 10000));
     }
 
     public function testNearestWithZeroOrNegativeNReturnsEmpty(): void
@@ -84,36 +85,34 @@ final class FiguresTest extends TestCase
 
     public function testNearestPicksClosestByDistance(): void
     {
-        // Элвис Пресли (90) отстоит от 93 на 3, ближайший из следующих (IQ 100) — на 7.
-        $result = Figures::nearest(93, 1);
-        self::assertSame('Элвис Пресли', $result[0]['name']);
+        // Фишер (187) отстоит от 188 на 1, Ньютон (190) — на 2.
+        self::assertSame('Роберт Фишер', Figures::nearest(188, 1)[0]['name']);
     }
 
     public function testTieBreaksByLowerIqFirst(): void
     {
-        // 95 находится ровно посередине между 90 и 100: при равном расстоянии выигрывает меньший IQ.
-        $result = Figures::nearest(95, 1);
-        self::assertSame(90, $result[0]['iq']);
-        self::assertSame('Элвис Пресли', $result[0]['name']);
+        // 186 — ровно между Гёте (185) и Фишером (187): при равном расстоянии выигрывает меньший IQ.
+        self::assertSame('Иоганн Вольфганг Гёте', Figures::nearest(186, 1)[0]['name']);
     }
 
     public function testTieBreaksByNameWhenIqIsEqual(): void
     {
-        // Два человека с IQ 100 на одинаковом расстоянии: порядок по имени.
-        $result = Figures::nearest(100, 2);
-        self::assertSame([100, 100], array_column($result, 'iq'));
+        // Несколько человек с IQ 120 на одинаковом расстоянии: порядок по имени.
+        $result = Figures::nearest(120, 2);
+        self::assertSame([120, 120], array_column($result, 'iq'));
         $names = array_column($result, 'name');
         $sorted = $names;
         sort($sorted, SORT_STRING);
         self::assertSame($sorted, $names);
     }
 
-    public function testExtremeLowIqReturnsLowestFigures(): void
+    public function testNobodyIsShownWhenNoEstimateIsWithinFifteenPoints(): void
     {
-        $result = Figures::nearest(40, 3);
-        self::assertCount(3, $result);
-        self::assertSame(90, $result[0]['iq']);
-        self::assertSame([90, 100, 100], array_column($result, 'iq'));
+        self::assertSame([], Figures::nearest(40, 3));
+        self::assertSame([], Figures::nearest(104, 3));
+        foreach (Figures::nearest(110, 10) as $p) {
+            self::assertLessThanOrEqual(Figures::MAX_DISTANCE, abs($p['iq'] - 110));
+        }
     }
 
     public function testExtremeHighIqReturnsHighestFigures(): void
@@ -123,9 +122,9 @@ final class FiguresTest extends TestCase
         self::assertSame([187, 190, 195], array_column($result, 'iq'));
     }
 
-    public function testEveryIqFromEightyFiveToOneSixtyHasCloseFigure(): void
+    public function testEveryIqFromOneTwelveToOneSixtyHasCloseFigure(): void
     {
-        for ($iq = 85; $iq <= 160; $iq++) {
+        for ($iq = 112; $iq <= 160; $iq++) {
             $closest = Figures::nearest($iq, 1)[0];
             self::assertLessThanOrEqual(
                 8,
