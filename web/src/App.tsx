@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { screen } from './analytics'
 import { api, ApiError, saved, type SessionState } from './api'
 import Checkout from './screens/Checkout'
 import Landing from './screens/Landing'
@@ -51,7 +52,7 @@ export default function App() {
             <span className="brand-mark" aria-hidden="true">IQ</span>Тест
           </a>
           {!match && (
-            <button className="btn btn-primary nav-cta" onClick={start} disabled={starting}>Начать тест</button>
+            <button className="btn btn-primary nav-cta" data-track="start_test" onClick={start} disabled={starting}>Начать тест</button>
           )}
         </div>
       </header>
@@ -88,7 +89,10 @@ function Flow({ id, checkout, nav, start, starting }: FlowProps) {
     if (state && checkout && (state.access || state.status !== 'finished')) nav(`/t/${id}`, true)
   }, [state, checkout, id, nav])
 
-  if (error?.status === 404)
+  const notFound = error?.status === 404
+  useEffect(() => { if (notFound) screen('notfound') }, [notFound])
+
+  if (notFound)
     return <Status title="Тест не найден" text="Ссылка устарела, введена с ошибкой или тест начат в другом браузере."
       action={{ label: 'На главную', onClick: () => nav('/') }} />
   if (error)

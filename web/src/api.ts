@@ -120,8 +120,9 @@ export const api = {
   /** Профиль (подписка и история) сервер берёт из своей cookie или выдаёт новый — клиент его не знает. */
   create: () => request<SessionState>('POST', '/sessions'),
   get: (id: string) => request<SessionState>('GET', `/sessions/${id}`),
-  answer: (id: string, qid: string, option: number) =>
-    request<unknown>('PUT', `/sessions/${id}/answers/${qid}`, { option }),
+  /** ms — активное время на вопросе (docs/analytics.md §4); бэкенд без поддержки лишнее поле игнорирует. */
+  answer: (id: string, qid: string, option: number, ms?: number) =>
+    request<unknown>('PUT', `/sessions/${id}/answers/${qid}`, ms === undefined ? { option } : { option, ms }),
   finish: (id: string) => request<SessionState>('POST', `/sessions/${id}/finish`),
   lead: (id: string, email: string) => request<SessionState>('POST', `/sessions/${id}/lead`, { email }),
   /** expected_amount — сумма, которую человек видел на кнопке: сервер не спишет другую (ответит 409 с новой ценой). */

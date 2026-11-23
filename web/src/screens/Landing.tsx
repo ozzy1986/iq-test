@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { screen } from '../analytics'
 import { api, price, saved, type Offer } from '../api'
 import type { Nav } from '../App'
 import { FigCell } from '../Figure'
@@ -14,12 +15,13 @@ export default function Landing({ nav, start, starting, error }: Props) {
   useTitle('Узнайте свой IQ')
 
   useEffect(() => {
+    screen('landing')
     api.track('landing_view')
     api.plan().then(setOffer).catch(() => {})
   }, [])
 
   const cta = (
-    <button className="btn btn-primary btn-lg" onClick={start} disabled={starting}>
+    <button className="btn btn-primary btn-lg" data-track="start_test" onClick={start} disabled={starting}>
       {starting ? 'Готовим тест…' : 'Начать тест'}
     </button>
   )

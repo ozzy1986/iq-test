@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { screen } from '../analytics'
 import { api, clock, date, price, type Result, type SessionState } from '../api'
 import { Matrix, OptionBody } from '../Figure'
 import { Status, useTitle } from '../ui'
@@ -13,6 +14,7 @@ export default function ResultScreen({ state, onState, retake, retaking }: Props
     api.result(state.id).then(setResult).catch((e: Error) => setError(e.message))
   }, [state.id])
 
+  useEffect(() => screen('result'), [])
   useTitle(result ? `Ваш IQ — ${result.iq}` : 'Ваш результат')
   if (error)
     return <Status title="Не удалось открыть отчёт" text={error}
@@ -81,7 +83,7 @@ export default function ResultScreen({ state, onState, retake, retaking }: Props
               ? 'Каждая попытка — новый набор заданий, поэтому рост результата отражает навык, а не память.'
               : 'Пройдите тест ещё раз через несколько дней: задания будут новыми, а результат появится на графике.'}
           </p>
-          <button className="btn btn-primary" onClick={retake} disabled={retaking}>
+          <button className="btn btn-primary" data-track="retake" onClick={retake} disabled={retaking}>
             {retaking ? 'Готовим тест…' : 'Пройти ещё раз с новыми заданиями'}
           </button>
         </div>
@@ -164,12 +166,12 @@ function SubscriptionCard({ state, onState }: Pick<Props, 'state' | 'onState'>) 
               <div className="confirm">
                 <p>Отменить подписку? {sub.trial && `${price(state.plan.amount)} не спишутся. `}Отчёты и новые прохождения останутся доступны до {date(sub.current_period_end)}.</p>
                 <div className="confirm-actions">
-                  <button className="btn btn-danger" onClick={cancel} disabled={busy}>{busy ? 'Отменяем…' : 'Да, отменить'}</button>
+                  <button className="btn btn-danger" data-track="cancel_subscription" onClick={cancel} disabled={busy}>{busy ? 'Отменяем…' : 'Да, отменить'}</button>
                   <button className="btn btn-ghost" onClick={() => setConfirming(false)} disabled={busy}>Оставить</button>
                 </div>
               </div>
             ) : (
-              <button className="link-btn" onClick={() => setConfirming(true)}>Отменить подписку</button>
+              <button className="link-btn" data-track="cancel_open" onClick={() => setConfirming(true)}>Отменить подписку</button>
             )}
             {error && <p className="alert-error" role="alert">{error}</p>}
           </>
