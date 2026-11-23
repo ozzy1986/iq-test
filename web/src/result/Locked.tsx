@@ -12,6 +12,8 @@ const plural = (n: number, one: string, few: string, many: string) => {
   const d = n % 10, h = n % 100
   return d === 1 && h !== 11 ? one : d >= 2 && d <= 4 && (h < 12 || h > 14) ? few : many
 }
+/** С какого IQ в отчёте гарантированно есть исторические личности (Result.figures, docs/api.md). */
+const FIGURES_FROM = 105
 const days = (n: number) => `${n} ${plural(n, 'день', 'дня', 'дней')}`
 
 /** Сумма не разрывается переносом: «29» и «₽» на разных строках кнопки выглядят как ошибка. */
@@ -22,12 +24,15 @@ function offerText({ offer, plan }: Pick<SessionState, 'offer' | 'plan'>) {
   return offer.trial
     ? {
         cta: `Открыть полный отчёт за ${rub(offer.amount)}`,
+        // Внизу карточка уже называется «Полный отчёт», а короткая подпись не переносится на 360 px.
+        again: `Открыть отчёт за ${rub(offer.amount)}`,
         terms: `${days(offer.days)} за ${rub(offer.amount)}, затем ${rub(plan.amount)} в месяц. Отмена в один клик.`,
         // Для закреплённой панели: те же суммы и срок, но в одну строку на экране 360 px.
         short: `${days(offer.days)} за ${rub(offer.amount)}, затем ${rub(plan.amount)}/мес · отмена в один клик`,
       }
     : {
         cta: `Открыть полный отчёт за ${rub(offer.amount)} в месяц`,
+        again: `Открыть отчёт за ${rub(offer.amount)} в месяц`,
         terms: `Подписка ${rub(offer.amount)} в месяц, продлевается автоматически. Отмена в один клик.`,
         short: `Продлевается раз в месяц · отмена в один клик`,
       }
@@ -47,7 +52,7 @@ const Lock = ({ className = 'lock' }: { className?: string }) => (
 export default function Locked({ state, onState, nav }: Props) {
   const preview = state.preview!
   const { teaser } = preview
-  const { cta, terms, short } = offerText(state)
+  const { cta, again, terms, short } = offerText(state)
   const go = () => nav(`/t/${state.id}/checkout`)
 
   useTitle(`Ваш IQ — ${preview.iq}`)
@@ -66,7 +71,8 @@ export default function Locked({ state, onState, nav }: Props) {
   const perks = [
     [`Разбор всех ${preview.total} заданий`, 'Верные ответы и объяснения к каждому'],
     ['Сильные стороны и зоны роста', 'Профиль по четырём навыкам и выводы'],
-    ['На кого из великих вы похожи', 'Исторические личности с близкой оценкой IQ'],
+    // Личности есть только у результатов от ~105 (оценки не дальше 15 пунктов): пустой раздел не обещаем.
+    ...(preview.iq >= FIGURES_FROM ? [['На кого из великих вы похожи', 'Исторические личности с близкой оценкой IQ']] : []),
     ['Сертификат PDF с вашим именем', 'Дата, IQ и процентиль — можно распечатать'],
     ['Ссылка «поделиться»', 'С красивой картинкой для мессенджеров'],
     ['Динамика при повторных попытках', 'Каждый раз новые задания, результат на графике'],
@@ -144,7 +150,7 @@ export default function Locked({ state, onState, nav }: Props) {
           <li>Отмена — одной кнопкой на странице результата{state.offer.trial && ', в том числе в пробный период'}.</li>
           <li>Повторные попытки с новыми заданиями — без ограничений.</li>
         </ul>
-        <button className="btn btn-primary btn-lg" data-track="pay_bottom" onClick={go}>{cta.replace('полный отчёт', 'отчёт')}</button>
+        <button className="btn btn-primary btn-lg" data-track="pay_bottom" onClick={go}>{again}</button>
       </section>
 
       <LeadForm state={state} onState={onState} />

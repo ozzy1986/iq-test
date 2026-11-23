@@ -95,7 +95,10 @@ test('воронка: тест → бесплатный IQ → оплата → 
   await expect(page.locator('.offer-inline').getByText('7 дней за 29 ₽, затем 399 ₽ в месяц. Отмена в один клик.')).toBeVisible()
   await expect(page.locator('.sm-locked')).toBeVisible() // звёздная карта под замком
   await expect(page.locator('.sm-label:not(.sm-off)')).toHaveCount(1) // открыт один навык — самый сильный
-  await expect(page.locator('.perk')).toHaveCount(6)
+  // Карточка «на кого из великих» — только если личности точно будут в отчёте (IQ от 105).
+  const freeIq = Number((await page.locator('.iqcard-sr').textContent())!.match(/IQ (\d+)/)![1])
+  await expect(page.locator('.perk')).toHaveCount(freeIq >= 105 ? 6 : 5)
+  await expect(page.locator('.perk', { hasText: 'На кого из великих' })).toHaveCount(freeIq >= 105 ? 1 : 0)
   await expect(page.locator('.review, .person, .dyn')).toHaveCount(0)
   expect(resultCalls).toEqual([])
   await shot(page, 'locked')
@@ -151,10 +154,14 @@ test('воронка: тест → бесплатный IQ → оплата → 
   await expect(page.locator('.sm-locked, .paybar, .perk')).toHaveCount(0)
   await expect(page.locator('.sm-label.sm-off')).toHaveCount(0) // все четыре навыка открыты
   await expect(page.locator('.skill-list li')).toHaveCount(4)
-  await expect(page.getByText('рядом с оценками:')).toBeVisible()
-  await expect(page.locator('.person')).toHaveCount(3)
-  await expect(page.locator('.person-iq').first()).toHaveText(/^IQ ≈ \d+$/)
-  await expect(page.getByText('Это популярные ретроспективные оценки, а не результаты измерений.')).toBeVisible()
+  // Личности — только с оценкой не дальше 15 пунктов; нет таких — раздела нет совсем.
+  const figures = await (await page.request.get(page.url().replace(/^(https?:\/\/[^/]+)\/t\//, '$1/api/sessions/') + '/result')).json()
+  await expect(page.locator('.person')).toHaveCount(figures.figures.length)
+  await expect(page.getByText('рядом с оценками:')).toHaveCount(figures.figures.length ? 1 : 0)
+  if (figures.figures.length) {
+    await expect(page.locator('.person-iq').first()).toHaveText(/^IQ ≈ \d+$/)
+    await expect(page.getByText('Это популярные ретроспективные оценки, а не результаты измерений.')).toBeVisible()
+  }
   await expect(page.locator('.dyn')).toHaveCount(0) // одна попытка — графика ещё нет
   await shot(page, 'result')
   await expectNoHorizontalScroll(page)

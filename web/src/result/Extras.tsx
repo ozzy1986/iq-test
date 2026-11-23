@@ -14,7 +14,7 @@ export function Figures({ items, iq }: { items: Figure[]; iq: number }) {
             <span className="person-mark" aria-hidden="true">{f.name.charAt(0)}</span>
             <span className="person-body">
               <b>{f.name}</b>
-              <span>{f.field}, {f.years}</span>
+              <span>{f.field}, <span className="nowrap">{f.years}</span></span>
             </span>
             <span className="person-iq">IQ ≈ {f.iq}</span>
           </li>
