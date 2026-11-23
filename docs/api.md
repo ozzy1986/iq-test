@@ -67,7 +67,15 @@ SessionState = {
   subscription: Subscription | null,
   access: bool,                                    // = subscription?.active
   email: string|null, lead_email: string|null,
-  preview?: { duration_sec, answered, total, categories: string[4] }   // только если finished
+  preview?: Preview                                // только если finished; бесплатно, без подписки
+}
+
+// Бесплатная часть результата (фаза 6). Платные данные сюда не попадают никогда: остальные категории,
+// разбор, выводы, личности, история — только в Result.
+Preview = {
+  duration_sec, answered, total, categories: string[4],
+  iq: int, margin: int, percentile: int (1..99), level: { title, text },
+  teaser: { key, title, correct, total }           // одна категория — самая сильная (при равенстве — раньше по порядку)
 }
 ```
 
@@ -176,9 +184,31 @@ Result = {
   review: { n, category, difficulty, prompt, series: string|null, figure: object|null,
             your: Option|null, right: Option, is_correct: bool, explain: string }[30],
   history: { id, finished_at: iso, iq, current: bool }[],  // все завершённые прохождения профиля по finished_at
+  figures: { name, years, field, iq }[3],          // исторические личности с ближайшей оценкой IQ (по возрастанию iq)
   subscription: Subscription
 }
 ```
+
+### `POST /api/sessions/{id}/share` → 200 `{ url, image }`
+Ссылка «поделиться» на результат. Только при действующей подписке (402 `Результат доступен по подписке`, 409
+`Тест ещё не завершён`). Идемпотентно: у прохождения один `share_id` (16 символов base64url, случайный), повторный
+вызов возвращает ту же ссылку. `url` = `{origin}/s/{share_id}`, `image` = `{origin}/api/share/{share_id}.png`.
+
+### `GET /api/share/{share_id}.png` → 200 `image/png`
+Картинка 1200×630 для превью: IQ, процентиль, уровень, адрес сайта. Рисуется GD, кэшируется файлом
+`app/var/share/{share_id}.png`; `Cache-Control: public, max-age=86400`. Неизвестный id — 404. Без cookie.
+
+### `GET /api/sessions/{id}/certificate` → 200 `application/pdf`
+Сертификат A4 (альбомный): IQ, процентиль, уровень, дата прохождения, необязательное имя `?name=` (до 60 символов,
+обрезается, управляющие символы удаляются). `Content-Disposition: attachment; filename="iq-certificate.pdf"`.
+Только при действующей подписке (402 / 409 как у `/result`). Без внешних библиотек: страница рисуется GD в JPEG
+и вкладывается в минимальный PDF.
+
+### Страница `/s/{share_id}` (index.php)
+Обычная страница приложения с мета-тегами превью: `og:title` «IQ {iq} — результат IQ-теста», `og:image` — картинка
+выше. В `<head>` блок данных `<script type="application/json" id="iq-share">{"iq", "percentile", "level"}</script>`
+(level — заголовок уровня). Неизвестный id — та же страница со статусом 404 без блока. Больше ничего о прохождении
+и профиле не раскрывается.
 
 ### `POST /api/events` → 204
 Тело: `{ "name": string ≤ 32, "session_id"?: uuid|null }`. Записываются только
