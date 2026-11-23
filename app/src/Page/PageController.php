@@ -36,6 +36,15 @@ final readonly class PageController
             return $this->headers->page(new Response(503, 'Сайт обновляется. Обновите страницу через минуту.', ['Content-Type' => 'text/plain; charset=utf-8']));
         }
 
+        if (self::isAdminPath($request->path)) {
+            // Админка — не посетитель: ни cookie, ни назначения варианта (иначе владелец попал бы в эксперименты и
+            // воронку), и страница закрыта от индексации и заголовком, и тегом.
+            $html = self::inject($template, []);
+            $at = stripos($html, '</head>');
+            $html = $at === false ? $html : substr($html, 0, $at) . '<meta name="robots" content="noindex">' . substr($html, $at);
+            return $this->headers->page((new Response(200, $html, ['Content-Type' => 'text/html; charset=utf-8']))->withHeader('X-Robots-Tag', 'noindex'));
+        }
+
         $visitorId = $this->cookie->read($request->cookies);
         $issued = $visitorId === null;
         $visitorId ??= Uuid::v4();
@@ -45,6 +54,12 @@ final readonly class PageController
             $response = $response->withHeader('Set-Cookie', $this->cookie->header($visitorId));
         }
         return $this->headers->page($response);
+    }
+
+    /** /admin и всё под ним — один экран SPA (код админки грузится отдельным чанком). */
+    private static function isAdminPath(string $path): bool
+    {
+        return $path === '/admin' || str_starts_with($path, '/admin/');
     }
 
     /**

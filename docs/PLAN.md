@@ -167,6 +167,7 @@ Cron на хостинге запускается через `/opt/php8.5/bin/ph
 17 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/calibrate.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-calibrate.log 2>&1
 43 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/cleanup.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-cleanup.log 2>&1
 */10 * * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/reconcile.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-reconcile.log 2>&1
+*/5 * * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/rollup.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-rollup.log 2>&1
 ```
 
 `reconcile.php` доводит платежи, зависшие в `pending` дольше 10 минут (`--older-than=N`): запрос оплаты упал между
@@ -251,9 +252,9 @@ Cron на хостинге запускается через `/opt/php8.5/bin/ph
 | 4.3 | Приём событий: валидация, многострочная вставка, гео по IP без хранения | 🟡 ∥ |
 | 4.4 | База городов по IP + `GeoLocator`; отсев ботов | 🟢 ∥ |
 | 4.5 | `Experiments`: распределение, фиксация варианта, хук для фронта | 🟡 ∥ |
-| 4.6 | Сводки по cron: воронка по дням/источникам/вариантам, отвал по вопросам, время на вопрос | 🟡 ⏸ |
+| 4.6 | Сводки по cron: воронка по дням/источникам/вариантам, отвал по вопросам, время на вопрос | ✅ |
 | 4.7 | Админка: вход, защита | 🔴 ∥ |
-| 4.8 | Дашборд: воронка, источники, A/B, вопросы, лента посетителя | 🟡 ⏸ |
+| 4.8 | Дашборд: воронка, источники, A/B, вопросы, лента посетителя | ✅ |
 
 ### Фаза 5. Главная и режим фокуса
 

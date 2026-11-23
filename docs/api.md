@@ -211,3 +211,31 @@ SameSite=Strict`, `Secure` по https. Срок — 12 часов от вход�
 
 **Журнал** `admin_log(at, action, detail)`: `login_ok`, `login_fail`, `logout`. Ни пароль, ни адрес не пишутся.
 Закончившиеся сессии удаляются при каждом успешном входе (вход редкий — отдельный cron не нужен).
+
+## Дашборд админки (задача 4.8)
+
+Только чтение, все под `/api/admin/` (без сессии — 401 `Нужен вход`). Даты — календарные дни **по Москве** (UTC+3),
+границы включительно. Общие параметры: `from`, `to` (`ГГГГ-ММ-ДД`; по умолчанию `to` = сегодня, `from` = `to` − 6 дней).
+Ошибки — 422: `Параметр from — дата вида ГГГГ-ММ-ДД`, `Параметр to — несуществующая дата`, `Начало периода позже конца`,
+`Период — не больше 180 дней`. Числа берутся из сводок (`daily_funnel`, `question_stats`, обновляет `cron/rollup.php` каждые
+5 минут; `updated_at` — когда это было). Люди за период суммируются по дням.
+
+- `GET /api/admin/summary?from&to&source&experiment` → `{from, to, source, experiment, totals, steps, days, sources, experiments, updated_at}`.
+  `experiment` — `ключ:вариант`, `source` — до 64 символов. `totals` — счётчики шагов + `visits`, `revenue_kopecks`,
+  `revenue_per_visitor_kopecks`; `steps` — цепочка visitors → landing → quiz_start → q5 → q15 → q30_answered → quiz_finish →
+  paywall_view → checkout_view → paid с `pct_of_previous` и `pct_of_visitors` (проценты, 1 знак, `null` — делить не на что;
+  больше 100 бывает); `days` — по каждому дню периода (нули, если данных нет).
+- `GET /api/admin/sources` → `{sources: [{source, visitors, quiz_start, quiz_start_pct, quiz_finish, quiz_finish_pct, paid, paid_pct, revenue_kopecks, revenue_per_visitor_kopecks}]}`
+  по убыванию посетителей. Служебные источники: `direct`, `unknown` (прохождения без cookie посетителя), `other`.
+- `GET /api/admin/experiments` → на эксперимент: варианты, посетители, у каждой из метрик `quiz_start`/`quiz_finish`/`paid`
+  `{count, rate_pct, p_value, verdict}`; контроль — первый вариант реестра; `p_value` — двусторонний z-тест двух долей
+  против контроля, `verdict` — `{code: low_data|better|worse|no_difference, text}`; «данных мало» — меньше 100 посетителей
+  в варианте или меньше 10 событий на оба.
+- `GET /api/admin/questions` → `{positions: [30 × {position, category, category_title, views, answered, dropoffs, reached, dropoff_pct, timed, median_ms, p75_ms}]}`.
+- `GET /api/admin/recent` → последние 50 визитов не-ботов: `{id, visitor_id, started_at, source, landing_path, country, city, device, os, browser, step}`,
+  `step` — самый дальний шаг: visit, landing, quiz, finish, paywall, checkout, paid.
+- `GET /api/admin/visitor/{id}` → `{id, first_seen, last_seen, is_bot, experiments, visits, events (до 400 последних), sessions, payments}`;
+  нет такого или id не UUID — 404 `Посетитель не найден`. Ни IP (его нигде нет), ни почт.
+
+Страницы `/admin`, `/admin/…` отдаёт `index.php` как остальные, но без cookie посетителя и без назначения экспериментов,
+с `X-Robots-Tag: noindex` и `<meta name="robots" content="noindex">`.

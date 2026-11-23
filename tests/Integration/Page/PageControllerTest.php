@@ -101,6 +101,27 @@ final class PageControllerTest extends TestCase
         self::assertSame(str_replace('</head>', $meta . '</head>', self::TEMPLATE), $res->body);
     }
 
+    public function testAdminPagesIssueNoVisitorCookieAndNoAssignmentAndAreNoindex(): void
+    {
+        foreach (['/admin', '/admin/', '/admin/questions'] as $path) {
+            $res = $this->controller()->handle(new Request('GET', $path, ['user-agent' => self::UA]));
+            self::assertSame(200, $res->status, $path);
+            self::assertArrayNotHasKey('Set-Cookie', $res->headers, "$path: посетителем админ не становится");
+            self::assertSame('noindex', $res->headers['X-Robots-Tag'] ?? null, $path);
+            self::assertStringContainsString("script-src 'self'", $res->headers['Content-Security-Policy'] ?? '');
+            self::assertStringContainsString('<meta name="robots" content="noindex">', $res->body);
+        }
+        self::assertSame([], $this->assignments());
+
+        // Обычные страницы, включая похожие по началу пути, по-прежнему получают cookie и вариант.
+        foreach (['/', '/administrator', '/t/abc'] as $path) {
+            $res = $this->controller()->handle(new Request('GET', $path, ['user-agent' => self::UA]));
+            self::assertArrayHasKey('Set-Cookie', $res->headers, $path);
+            self::assertArrayNotHasKey('X-Robots-Tag', $res->headers, $path);
+            self::assertStringNotContainsString('name="robots"', $res->body, $path);
+        }
+    }
+
     public function testPageHasSecurityHeaders(): void
     {
         $res = $this->get();

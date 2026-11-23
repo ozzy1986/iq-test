@@ -1,19 +1,11 @@
 import { defineConfig, devices } from '@playwright/test'
+import { serverEnv } from './e2e/server-env'
 
 // Тесты сами поднимают PHP-API на чистой базе iq_e2e* и dev-сервер фронтенда.
 // Для параллельных прогонов в разных worktree задайте свои E2E_DB, E2E_API_PORT и E2E_WEB_PORT.
-const db = process.env.E2E_DB ?? 'iq_e2e'
 const apiPort = Number(process.env.E2E_API_PORT ?? 8130)
 const webPort = Number(process.env.E2E_WEB_PORT ?? 5173)
-const env = {
-  IQ_ENV: 'test',
-  IQ_DB_NAME: db,
-  IQ_DB_HOST: '127.0.0.1',
-  IQ_DB_USER: 'iq',
-  IQ_DB_PASS: 'iq-local-dev',
-  IQ_ORIGIN: `http://localhost:${webPort}`,
-  IQ_SECRET: 'e2e-secret-0123456789abcdef0123456789abcdef',
-}
+const env = serverEnv(`http://localhost:${webPort}`)
 
 export default defineConfig({
   testDir: 'e2e',

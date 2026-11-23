@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /api/
 Disallow: /t/
+Disallow: /admin
 
 Sitemap: https://iq.ozzy1986.com/sitemap.xml

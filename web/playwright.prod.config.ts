@@ -1,17 +1,9 @@
 import { defineConfig, devices } from '@playwright/test'
+import { serverEnv } from './e2e/server-env'
 
 // Боевая сборка: только php -S с dev-router, без Vite. Предварительно: npm run build.
-const db = process.env.E2E_DB ?? 'iq_e2e'
 const port = Number(process.env.E2E_API_PORT ?? 8130)
-const env = {
-  IQ_ENV: 'test',
-  IQ_DB_NAME: db,
-  IQ_DB_HOST: '127.0.0.1',
-  IQ_DB_USER: 'iq',
-  IQ_DB_PASS: 'iq-local-dev',
-  IQ_ORIGIN: `http://127.0.0.1:${port}`,
-  IQ_SECRET: 'e2e-secret-0123456789abcdef0123456789abcdef',
-}
+const env = serverEnv(`http://127.0.0.1:${port}`)
 
 export default defineConfig({
   testDir: 'e2e',

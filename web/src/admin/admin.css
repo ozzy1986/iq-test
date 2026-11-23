@@ -1,0 +1,112 @@
+/* Админка: тот же словарь, что у сайта (токены из styles.css), плотнее и под телефон. Грузится только на /admin. */
+.adm-shell { min-height: 100dvh; max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; }
+.adm-login { justify-content: center; padding: 24px var(--gutter); }
+.adm-login .form-card { gap: 14px; }
+.adm-login .btn { margin-top: 4px; }
+
+.adm-top { position: sticky; top: 0; z-index: 10; padding: env(safe-area-inset-top) var(--gutter) 0;
+  background: rgba(243, 245, 242, 0.9); backdrop-filter: saturate(1.4) blur(14px); -webkit-backdrop-filter: saturate(1.4) blur(14px);
+  border-bottom: 1px solid rgba(18, 20, 15, 0.06); }
+.adm-top-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; }
+.adm-actions { display: flex; gap: 0; }
+.adm-actions .link-btn { margin-left: 0; padding: 8px 12px; }
+.adm-tabs { display: flex; gap: 6px; overflow-x: auto; margin: 0 calc(-1 * var(--gutter)); padding: 4px var(--gutter) 10px; scrollbar-width: none; }
+.adm-tabs::-webkit-scrollbar { display: none; }
+.adm-tab { flex: none; display: inline-flex; align-items: center; min-height: 40px; padding: 6px 16px; border-radius: var(--radius-pill);
+  border: 1px solid var(--border); background: var(--surface); color: var(--text-muted); font-size: 15px; text-decoration: none; }
+.adm-tab.on { background: var(--accent); border-color: var(--accent); color: var(--on-accent); font-weight: 500; }
+
+.adm-main { flex: 1; display: flex; flex-direction: column; gap: 16px; padding: 16px var(--gutter) max(40px, env(safe-area-inset-bottom)); animation: rise 0.2s var(--ease); }
+.adm-stack { display: flex; flex-direction: column; gap: 16px; }
+.adm-state { display: grid; place-items: center; gap: 12px; padding: 48px 0; text-align: center; }
+.adm-stale { opacity: 0.6; transition: opacity 0.15s; }
+.adm-main h2 { font-size: 19px; }
+.adm-main .card h3 { font-size: 16px; }
+.adm-fresh { text-align: center; }
+
+.adm-presets, .adm-seg { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm-chip { min-height: 40px; padding: 6px 16px; border-radius: var(--radius-pill); border: 1px solid var(--border-strong); background: transparent;
+  color: var(--text); font-size: 15px; cursor: pointer; }
+.adm-chip.on { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); font-weight: 500; }
+.adm-seg .adm-chip { min-height: 34px; padding: 4px 12px; font-size: 14px; }
+.adm-chip-bad { background: var(--danger-soft); color: #8f2a25; border-color: transparent; }
+
+.adm-kpis { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-kpi { display: flex; flex-direction: column; gap: 2px; padding: 14px 16px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+.adm-kpi span { font-size: 13px; color: var(--text-muted); }
+.adm-kpi b { font-size: 26px; line-height: 1.15; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.adm-kpi em { font-style: normal; font-size: 12px; color: var(--text-faint); }
+
+.adm-filters { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.adm-filters label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+select { width: 100%; min-height: 46px; padding: 8px 12px; font-size: 15px; background: var(--surface); color: var(--text);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-sm); }
+select:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+
+.adm-funnel { display: flex; flex-direction: column; gap: 14px; }
+.adm-funnel-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 15px; }
+.adm-funnel-head b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.adm-track { height: 10px; margin: 5px 0 4px; background: var(--bg-soft); border-radius: 5px; overflow: hidden; }
+.adm-fill { height: 100%; background: var(--accent); border-radius: 5px; min-width: 2px; }
+.adm-fill.money { background: var(--ok); }
+.adm-funnel-foot { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; font-size: 12px; color: var(--text-muted); }
+
+.adm-chart { margin: 0; display: flex; flex-direction: column; gap: 6px; }
+.adm-chart figcaption { font-size: 14px; color: var(--text-muted); }
+.adm-chart figcaption b { color: var(--text); font-weight: 600; }
+.adm-chart svg, .adm-qchart { width: 100%; height: auto; display: block; overflow: visible; }
+.adm-bar { fill: var(--accent); }
+.adm-bar.hot { fill: var(--danger); }
+.adm-bar.sel { stroke: var(--text); stroke-width: 1.5; }
+.adm-axis { stroke: var(--border-strong); stroke-width: 1; }
+.adm-grid { stroke: var(--border); stroke-width: 1; stroke-dasharray: 3 3; }
+.adm-tick { font-size: 10px; fill: var(--text-faint); }
+.adm-tick.sel { fill: var(--text); font-weight: 600; }
+.adm-hit { fill: transparent; cursor: pointer; }
+.adm-qcol { cursor: pointer; -webkit-tap-highlight-color: transparent; }
+
+.adm-detail { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--bg-soft); border-radius: var(--radius-sm); }
+.adm-grid4, .adm-grid3 { display: grid; gap: 10px; margin: 0; }
+.adm-grid4 { grid-template-columns: repeat(2, 1fr); }
+.adm-grid3 { grid-template-columns: repeat(3, 1fr); }
+.adm-grid4 dt, .adm-grid3 dt, .adm-metric dt { font-size: 12px; color: var(--text-muted); }
+.adm-grid4 dd, .adm-grid3 dd { margin: 0; font-size: 20px; font-weight: 500; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; display: flex; flex-direction: column; line-height: 1.2; }
+.adm-grid4 dd small, .adm-grid3 dd small { font-size: 12px; font-weight: 400; letter-spacing: 0; color: var(--text-muted); }
+
+.adm-rows { display: flex; flex-direction: column; gap: 10px; }
+.adm-source { gap: 10px; }
+.adm-source-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.adm-source-head b { font-weight: 600; font-size: 18px; font-variant-numeric: tabular-nums; }
+.adm-variant { padding: 12px 0; border-top: 1px solid var(--border); display: flex; flex-direction: column; gap: 10px; }
+.adm-variant:first-child { border-top: 0; padding-top: 4px; }
+.adm-variant .adm-source-head b { font-size: 16px; }
+.adm-verdict { font-size: 14px; color: var(--text-muted); }
+.adm-verdict .chip { min-height: 22px; padding: 1px 10px; font-size: 12px; margin-right: 4px; }
+.adm-visit { gap: 6px; color: inherit; text-decoration: none; }
+.adm-visit p { font-size: 14px; }
+@media (hover: hover) { .adm-visit:hover { border-color: var(--accent); box-shadow: var(--shadow-soft); } }
+
+.adm-scroll { overflow-x: auto; margin: 0 -4px; }
+.adm-table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.adm-table th { text-align: left; font-weight: 500; font-size: 12px; color: var(--text-muted); padding: 6px 8px; white-space: nowrap; }
+.adm-table td { padding: 9px 8px; border-top: 1px solid var(--border); white-space: nowrap; }
+.adm-table tbody tr { cursor: pointer; }
+.adm-table tr.sel td { background: var(--accent-soft); }
+
+.adm-id { word-break: break-all; }
+.adm-chips { display: flex; gap: 6px; flex-wrap: wrap; }
+.adm-timeline { display: flex; flex-direction: column; border-left: 2px solid var(--border); margin-left: 4px; }
+.adm-timeline li { position: relative; display: grid; grid-template-columns: 88px 1fr; gap: 8px; padding: 6px 0 6px 14px; font-size: 14px; }
+.adm-timeline li::before { content: ''; position: absolute; left: -6px; top: 13px; width: 10px; height: 10px; border-radius: 50%; background: var(--border-strong); border: 2px solid var(--bg-elev); }
+.adm-timeline time { color: var(--text-faint); font-size: 12px; padding-top: 2px; font-variant-numeric: tabular-nums; }
+.adm-timeline div { display: flex; flex-direction: column; min-width: 0; }
+.adm-timeline small { color: var(--text-muted); font-size: 12px; overflow-wrap: anywhere; }
+.adm-t-visit::before { background: var(--accent) !important; }
+.adm-t-session::before { background: var(--accent-soft) !important; border-color: var(--accent) !important; }
+.adm-t-payment::before { background: var(--ok) !important; }
+.adm-t-visit > div > span, .adm-t-payment > div > span { font-weight: 500; }
+
+@media (min-width: 640px) {
+  .adm-kpis { grid-template-columns: repeat(4, 1fr); }
+  .adm-grid4 { grid-template-columns: repeat(4, 1fr); }
+}

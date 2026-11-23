@@ -67,8 +67,10 @@ npm --prefix web run build
 17 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/calibrate.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-calibrate.log 2>&1
 43 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/cleanup.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-cleanup.log 2>&1
 */10 * * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/reconcile.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-reconcile.log 2>&1
+*/5 * * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/rollup.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-rollup.log 2>&1
 ```
 
+`rollup` каждые 5 минут пересчитывает сводки дашборда (после выкладки один раз вручную `php app/cron/rollup.php --days=30`, если нужна история; на хостинге — `/opt/php8.5/bin/php`).
 `reconcile` каждые 10 минут доводит платежи, зависшие между списанием и записью в базу.
 
 Путь к PHP именно `/opt/php8.5/bin/php`: просто `php` в консоли хостинга — это 8.2.

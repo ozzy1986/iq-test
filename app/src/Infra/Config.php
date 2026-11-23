@@ -60,6 +60,8 @@ final readonly class Config
         if ($hash !== null && !is_string($hash)) {
             throw new \RuntimeException("config: admin — вида ['password_hash' => '\$argon2id\$…']");
         }
+        // Как и остальное, хэш можно задать окружением — нужно e2e-тестам админки (у них свой пароль, config.php не трогаем).
+        $hash = self::str('IQ_ADMIN_PASSWORD_HASH', $hash);
 
         return new self(
             env: self::str('IQ_ENV', $raw['env'] ?? 'prod'),

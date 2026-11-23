@@ -114,6 +114,19 @@ final class ConfigTest extends TestCase
         }
     }
 
+    /** Окружение перекрывает config.php (e2e-тесты админки подают свой хэш, не трогая файл). */
+    public function testAdminPasswordHashCanComeFromTheEnvironment(): void
+    {
+        putenv('IQ_ADMIN_PASSWORD_HASH=' . self::ARGON);
+        try {
+            self::assertSame(self::ARGON, self::loadWith('[]')->adminPasswordHash);
+            self::assertSame(self::ARGON, self::loadWith("['admin' => ['password_hash' => '']]")->adminPasswordHash);
+        } finally {
+            putenv('IQ_ADMIN_PASSWORD_HASH');
+        }
+        self::assertNull(self::loadWith('[]')->adminPasswordHash);
+    }
+
     public function testNonStringAdminPasswordHashInConfigFileIsRejected(): void
     {
         foreach (["['admin' => ['password_hash' => 123]]", "['admin' => 'x']"] as $php) {
