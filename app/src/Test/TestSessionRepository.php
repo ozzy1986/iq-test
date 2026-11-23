@@ -25,11 +25,12 @@ final readonly class TestSessionRepository
     {
     }
 
-    public function insert(TestSession $s): void
+    /** $visitorId — посетитель из cookie статистики (docs/analytics.md, §1), может не быть. */
+    public function insert(TestSession $s, ?string $visitorId = null): void
     {
         $this->db->run(
-            'INSERT INTO test_sessions (id, profile_id, created_at, status, questions, answers) VALUES (?, ?, ?, ?, ?, ?)',
-            [$s->id, $s->profileId, Time::toDb($s->createdAt), $s->status->value, self::encode($s->questions), self::encodeAnswers($s->answers)],
+            'INSERT INTO test_sessions (id, profile_id, visitor_id, created_at, status, questions, answers) VALUES (?, ?, ?, ?, ?, ?, ?)',
+            [$s->id, $s->profileId, $visitorId, Time::toDb($s->createdAt), $s->status->value, self::encode($s->questions), self::encodeAnswers($s->answers)],
         );
     }
 

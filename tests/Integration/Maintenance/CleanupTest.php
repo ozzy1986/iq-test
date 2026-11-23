@@ -134,6 +134,67 @@ final class CleanupTest extends TestCase
         $this->session(1, 'started', '8', 1);
         $cleanup = $this->app->get(Cleanup::class);
         $cleanup->run();
-        self::assertSame(['started' => 0, 'finished' => 0, 'rate_limits' => 0], $cleanup->run());
+        self::assertSame(['started' => 0, 'finished' => 0, 'rate_limits' => 0, 'analytics_events' => 0, 'visits' => 0], $cleanup->run());
+    }
+
+    private function daysAgo(float $days): string
+    {
+        return gmdate('Y-m-d H:i:s', (int) strtotime(self::NOW . ' UTC') - (int) ($days * 86400));
+    }
+
+    private function visit(float $daysAgo): int
+    {
+        $at = $this->daysAgo($daysAgo);
+        $this->db->run(
+            "INSERT INTO visits (visitor_id, started_at, last_at, landing_path, device, os, browser, events)
+             VALUES ('6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b', ?, ?, '/', 'mobile', 'ios', 'safari', 1)",
+            [$at, $at],
+        );
+        $visitId = $this->db->lastInsertId();
+        $this->db->run(
+            "INSERT INTO analytics_events (visit_id, visitor_id, at, name) VALUES (?, '6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b', ?, 'page_view')",
+            [$visitId, $at],
+        );
+        return $visitId;
+    }
+
+    public function testDeletesAnalyticsOlderThan180DaysButKeepsVisitorsAndAssignments(): void
+    {
+        $old = $this->visit(181);
+        $fresh = $this->visit(179);
+        $this->db->run("INSERT INTO visitors (id, first_seen, last_seen, is_bot, first_visit_id) VALUES ('6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b', ?, ?, 0, ?)", [$this->daysAgo(181), $this->daysAgo(179), $old]);
+        $this->db->run("INSERT INTO experiment_assignments (visitor_id, experiment, variant, assigned_at) VALUES ('6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b', 'smoke', 'a', ?)", [$this->daysAgo(400)]);
+
+        $summary = $this->app->get(Cleanup::class)->run();
+
+        self::assertSame(['analytics_events' => 1, 'visits' => 1], ['analytics_events' => $summary['analytics_events'], 'visits' => $summary['visits']]);
+        self::assertSame([['id' => $fresh]], $this->db->all('SELECT id FROM visits'));
+        self::assertSame([['visit_id' => $fresh]], $this->db->all('SELECT visit_id FROM analytics_events'));
+        self::assertSame(['n' => 1], $this->db->one('SELECT COUNT(*) AS n FROM visitors'));
+        self::assertSame(['n' => 1], $this->db->one('SELECT COUNT(*) AS n FROM experiment_assignments'));
+    }
+
+    public function testAnalyticsEventsAreDeletedInBatches(): void
+    {
+        $n = Cleanup::BATCH * 2 + 3;
+        $this->db->run('SET SESSION cte_max_recursion_depth = 10000');
+        $this->db->run(
+            "INSERT INTO analytics_events (visit_id, visitor_id, at, name)
+             SELECT 1, '6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b', '2026-01-01 00:00:00', 'click'
+             FROM (WITH RECURSIVE s(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM s WHERE i < $n) SELECT i FROM s) t",
+        );
+        self::assertSame($n, $this->app->get(Cleanup::class)->run()['analytics_events']);
+        self::assertSame(['n' => 0], $this->db->one('SELECT COUNT(*) AS n FROM analytics_events'));
+    }
+
+    public function testQuestionTimingsOfDeletedSessionsGoAway(): void
+    {
+        $this->session(1, 'started', '8', 1);   // удаляется
+        $this->session(2, 'started', '1', 2);   // остаётся
+        foreach ([1, 2] as $n) {
+            $this->db->run("INSERT INTO question_timings (session_id, question_id, ms_active, answers_count) VALUES (?, 'q1', 1000, 1)", [self::id($n)]);
+        }
+        $this->app->get(Cleanup::class)->run();
+        self::assertSame([['session_id' => self::id(2)]], $this->db->all('SELECT session_id FROM question_timings'));
     }
 }

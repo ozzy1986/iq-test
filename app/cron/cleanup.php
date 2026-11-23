@@ -1,6 +1,6 @@
 <?php
 /**
- * Уборка: брошенные прохождения, старые прохождения без платежей, устаревшие счётчики лимитов.
+ * Уборка: брошенные прохождения, старые прохождения без платежей, устаревшие счётчики лимитов, сырая аналитика старше 180 дней.
  * Запуск: php app/cron/cleanup.php. На хостинге — раз в сутки из cron.
  */
 declare(strict_types=1);
@@ -27,4 +27,5 @@ try {
 }
 
 $app->get(Logger::class)->info('cleanup done', $summary);
-echo "удалено: начатых прохождений {$summary['started']}, законченных {$summary['finished']}, строк лимитов {$summary['rate_limits']}\n";
+echo "удалено: начатых прохождений {$summary['started']}, законченных {$summary['finished']}, строк лимитов {$summary['rate_limits']}, "
+    . "событий аналитики {$summary['analytics_events']}, визитов {$summary['visits']}\n";

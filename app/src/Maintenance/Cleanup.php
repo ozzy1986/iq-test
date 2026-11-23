@@ -13,6 +13,9 @@ use Iq\Infra\Time;
  * Ночная уборка (cron/cleanup.php): каждое прохождение занимает ~10 КБ, а создаёт его кто угодно,
  * поэтому брошенные и давно законченные прохождения без денег вокруг них не храним вечно.
  * Всё, что связано с платежами (прохождение с платежом, профиль с платежом или подпиской), не трогаем.
+ * Сырые события и визиты аналитики живут 180 дней (docs/analytics.md, §6); тайминги вопросов уходят вместе
+ * с прохождением (внешний ключ ON DELETE CASCADE). Посетители и назначения экспериментов остаются: без них
+ * вернувшийся посетитель получил бы другой вариант.
  */
 final readonly class Cleanup
 {
@@ -22,6 +25,8 @@ final readonly class Cleanup
     public const int FINISHED_RETENTION_DAYS = 180;
     /** Строки лимитов старше этого уже никогда не считаются (самое длинное окно — сутки). */
     public const int RATE_LIMIT_RETENTION_DAYS = 2;
+    /** Сырые события и визиты аналитики; сводки (4.6) хранятся бессрочно. */
+    public const int ANALYTICS_RETENTION_DAYS = 180;
     /** Строк за один DELETE: короткие блокировки на общем хостинге. */
     public const int BATCH = 1000;
 
@@ -32,7 +37,7 @@ final readonly class Cleanup
     ) {
     }
 
-    /** @return array{started: int, finished: int, rate_limits: int} сколько строк удалено */
+    /** @return array{started: int, finished: int, rate_limits: int, analytics_events: int, visits: int} сколько строк удалено */
     public function run(): array
     {
         $now = $this->clock->now();
@@ -56,7 +61,12 @@ final readonly class Cleanup
         );
         $rateLimits = $this->rateLimiter->purge($now->getTimestamp() - self::RATE_LIMIT_RETENTION_DAYS * 86400);
 
-        return ['started' => $started, 'finished' => $finished, 'rate_limits' => $rateLimits];
+        // По индексам (at) и (started_at): каждая пачка — диапазон в начале индекса, без полного прохода.
+        $analyticsBefore = Time::toDb($now->modify('-' . self::ANALYTICS_RETENTION_DAYS . ' days'));
+        $events = $this->deleteInBatches('DELETE FROM analytics_events WHERE at < :t ORDER BY at LIMIT ' . self::BATCH, $analyticsBefore);
+        $visits = $this->deleteInBatches('DELETE FROM visits WHERE started_at < :t ORDER BY started_at LIMIT ' . self::BATCH, $analyticsBefore);
+
+        return ['started' => $started, 'finished' => $finished, 'rate_limits' => $rateLimits, 'analytics_events' => $events, 'visits' => $visits];
     }
 
     private function deleteInBatches(string $sql, string $before): int
