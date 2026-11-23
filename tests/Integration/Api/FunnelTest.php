@@ -17,12 +17,14 @@ final class FunnelTest extends ApiTestCase
         $finished = $this->decode($finishRes);
         self::assertSame('finished', self::strAt($finished, 'status'));
         self::assertFalse(self::boolAt($finished, 'access'));
-        self::assertStringNotContainsString('"iq"', $finishRes->body, 'до оплаты результат на клиент не уходит');
+        self::assertStringNotContainsString('"review"', $finishRes->body, 'до оплаты разбор на клиент не уходит');
+        self::assertStringNotContainsString('"breakdown"', $finishRes->body, 'до оплаты разбивка на клиент не уходит');
         self::assertSame(self::TRIAL_OFFER, $finished['offer']);
         $preview = self::arrAt($finished, 'preview');
         self::assertSame(30, $preview['answered']);
         self::assertSame(30, $preview['total']);
         self::assertSame(array_values(self::CATEGORY_TITLES), $preview['categories']);
+        self::assertGreaterThanOrEqual(135, self::intAt($preview, 'iq'), 'IQ — в бесплатном превью');
 
         self::assertSame(402, $this->send('GET', "/api/sessions/$id/result")->status);
         self::assertSame(409, $this->send('PUT', "/api/sessions/$id/answers/q1", ['option' => 0])->status);

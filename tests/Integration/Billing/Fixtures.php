@@ -17,9 +17,13 @@ final class Fixtures
     {
         $id = Uuid::v4();
         $now = Time::toDb(new \DateTimeImmutable('2026-11-22 17:45:00', new \DateTimeZone('UTC')));
+        // Завершённое прохождение всегда с результатом: из него строится бесплатное превью в SessionState.
+        $breakdown = '{"pattern":{"correct":6,"total":12},"num":{"correct":4,"total":8},'
+            . '"logic":{"correct":3,"total":5},"verbal":{"correct":2,"total":5}}';
         $db->run(
-            "INSERT INTO test_sessions (id, profile_id, created_at, finished_at, status, questions, answers) VALUES (?, ?, ?, ?, 'finished', '[]', '{}')",
-            [$id, $profileId, $now, $now],
+            "INSERT INTO test_sessions (id, profile_id, created_at, finished_at, status, questions, answers, correct, iq, iq_margin, percentile, breakdown)
+             VALUES (?, ?, ?, ?, 'finished', '[]', '{}', 15, 100, 7, 50, ?)",
+            [$id, $profileId, $now, $now, $breakdown],
         );
         return $id;
     }
