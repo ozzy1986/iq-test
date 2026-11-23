@@ -7,8 +7,9 @@ namespace Iq\Infra;
 /**
  * Применяет app/migrations/NNN_*.sql по порядку.
  *
- * Обычный запрос в БД за проверкой не ходит: номер последней применённой миграции лежит
- * в app/var/schema.version и сравнивается с номером последнего файла. При расхождении —
+ * Обычный запрос в БД за проверкой не ходит: список применённых номеров лежит в app/var/schema.version
+ * и сравнивается со списком файлов. Учитывается именно набор номеров, а не максимум: миграции из
+ * параллельных веток приходят не по порядку, и 003, попавшая в базу после 004, всё равно применится. При расхождении —
  * GET_LOCK, чтобы два одновременных запроса не применили одну миграцию дважды (имя — с приставкой базы,
  * Database::lockName: имена блокировок общие для всего сервера MySQL).
  * DDL в MySQL не откатывается, поэтому каждая миграция должна быть идемпотентной. Команды миграций идут
@@ -21,14 +22,17 @@ final class Migrator
         private readonly Database $db,
         private readonly string $dir,
         private readonly string $versionFile,
+        private readonly string $table = 'schema_migrations',
     ) {
+        if (preg_match('/^[a-z_]{1,64}$/D', $table) !== 1) {
+            throw new \InvalidArgumentException('Недопустимое имя таблицы миграций');
+        }
     }
 
     public function ensureUpToDate(): void
     {
         $files = $this->files();
-        $latest = $files === [] ? 0 : array_key_last($files);
-        if ($this->cachedVersion() >= $latest) {
+        if ($this->cachedVersions() === self::fingerprint(array_keys($files))) {
             return;
         }
         $this->migrate($files);
@@ -43,23 +47,27 @@ final class Migrator
             throw new \RuntimeException('Не удалось получить блокировку миграций');
         }
         try {
-            $this->db->run('CREATE TABLE IF NOT EXISTS schema_migrations (
+            $this->db->run("CREATE TABLE IF NOT EXISTS `{$this->table}` (
                 version INT UNSIGNED NOT NULL PRIMARY KEY,
                 applied_at DATETIME(3) NOT NULL
-            ) ENGINE=InnoDB DEFAULT CHARSET=ascii');
-            $row = $this->db->one('SELECT COALESCE(MAX(version), 0) AS v FROM schema_migrations');
-            $current = is_int($row['v'] ?? null) ? $row['v'] : 0;
+            ) ENGINE=InnoDB DEFAULT CHARSET=ascii");
+            $applied = [];
+            foreach ($this->db->all("SELECT version FROM `{$this->table}`") as $row) {
+                if (is_int($row['version'] ?? null)) {
+                    $applied[$row['version']] = true;
+                }
+            }
             foreach ($files as $version => $path) {
-                if ($version <= $current) {
+                if (isset($applied[$version])) {
                     continue;
                 }
                 foreach (self::statements((string) file_get_contents($path)) as $sql) {
                     $this->db->pdo()->exec($sql);
                 }
-                $this->db->run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, UTC_TIMESTAMP(3))', [$version]);
-                $current = $version;
+                $this->db->run("INSERT INTO `{$this->table}` (version, applied_at) VALUES (?, UTC_TIMESTAMP(3))", [$version]);
+                $applied[$version] = true;
             }
-            $this->writeVersion($current);
+            $this->writeVersions(self::fingerprint(array_keys($applied)));
         } finally {
             $this->db->run('SELECT RELEASE_LOCK(?)', [$lock]);
         }
@@ -78,19 +86,26 @@ final class Migrator
         return $out;
     }
 
-    private function cachedVersion(): int
+    /** @param list<int> $versions */
+    private static function fingerprint(array $versions): string
     {
-        $raw = @file_get_contents($this->versionFile);
-        return $raw === false ? 0 : (int) trim($raw);
+        sort($versions);
+        return implode(',', $versions);
     }
 
-    private function writeVersion(int $version): void
+    private function cachedVersions(): ?string
+    {
+        $raw = @file_get_contents($this->versionFile);
+        return $raw === false ? null : trim($raw);
+    }
+
+    private function writeVersions(string $fingerprint): void
     {
         $dir = dirname($this->versionFile);
         if (!is_dir($dir)) {
             @mkdir($dir, 0750, true);
         }
-        @file_put_contents($this->versionFile, (string) $version, LOCK_EX);
+        @file_put_contents($this->versionFile, $fingerprint, LOCK_EX);
     }
 
     /**
