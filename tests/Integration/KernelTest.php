@@ -51,10 +51,10 @@ final class KernelTest extends TestCase
     {
         $db = $this->app->get(Database::class);
         $tables = array_column($db->all('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY t'), 't');
-        self::assertSame(['calibrations', 'events', 'payments', 'rate_limits', 'schema_migrations', 'subscriptions', 'test_sessions'], $tables);
+        self::assertSame(['admin_log', 'admin_sessions', 'calibrations', 'events', 'payments', 'rate_limits', 'schema_migrations', 'subscriptions', 'test_sessions'], $tables);
 
         $this->app->get(Migrator::class)->ensureUpToDate();  // второй прогон ничего не ломает
-        self::assertSame(['v' => 2], $db->one('SELECT MAX(version) AS v FROM schema_migrations'));  // номер последнего файла в app/migrations
+        self::assertSame(['v' => 4], $db->one('SELECT MAX(version) AS v FROM schema_migrations'));  // номер последнего файла в app/migrations
     }
 
     public function testDatabaseSessionIsUtc(): void

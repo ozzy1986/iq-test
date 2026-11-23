@@ -12,6 +12,9 @@ final readonly class Config
 {
     private const array ENVS = ['prod', 'dev', 'test'];
 
+    /** Ровно то, что выдаёт password_hash(…, PASSWORD_ARGON2ID): версия, параметры, соль и хэш в base64 без «=». */
+    private const string ARGON2ID = '#^\$argon2id\$v=\d+\$m=\d+,t=\d+,p=\d+\$[A-Za-z0-9+/]{11,}\$[A-Za-z0-9+/]{16,}$#D';
+
     /** @param array{host: string, port: int, name: string, user: string, pass: string} $db */
     public function __construct(
         public string $env,
@@ -19,6 +22,8 @@ final readonly class Config
         public string $secret,
         public array $db,
         public string $root,
+        /** Хэш пароля администратора (argon2id). null — вход в админку закрыт: пароля по умолчанию нет. */
+        public ?string $adminPasswordHash = null,
     ) {
         if (!in_array($env, self::ENVS, true)) {
             // Опечатка («production») иначе тихо делала бы сайт «не prod» — с display_errors.
@@ -36,6 +41,11 @@ final readonly class Config
         if ($env === 'prod' && !str_starts_with($origin, 'https://')) {
             throw new \RuntimeException('config: origin боевого сайта — только https (иначе cookie без Secure и без HSTS)');
         }
+        // Явная ошибка вместо «вход никогда не удаётся»: bcrypt, открытый пароль или хэш, испорченный
+        // подстановкой «$v…» в двойных кавычках, иначе выглядели бы как неверный пароль.
+        if ($adminPasswordHash !== null && preg_match(self::ARGON2ID, $adminPasswordHash) !== 1) {
+            throw new \RuntimeException("config: admin.password_hash — хэш argon2id (\$argon2id\$…) в одинарных кавычках");
+        }
     }
 
     public static function load(string $root): self
@@ -45,6 +55,11 @@ final readonly class Config
         $raw = is_file($file) ? require $file : [];
         /** @var array<string, mixed> $db */
         $db = is_array($raw['db'] ?? null) ? $raw['db'] : [];
+        $admin = $raw['admin'] ?? [];
+        $hash = is_array($admin) ? ($admin['password_hash'] ?? null) : false;
+        if ($hash !== null && !is_string($hash)) {
+            throw new \RuntimeException("config: admin — вида ['password_hash' => '\$argon2id\$…']");
+        }
 
         return new self(
             env: self::str('IQ_ENV', $raw['env'] ?? 'prod'),
@@ -58,6 +73,7 @@ final readonly class Config
                 'pass' => self::str('IQ_DB_PASS', $db['pass'] ?? ''),
             ],
             root: $root,
+            adminPasswordHash: $hash === '' ? null : $hash,
         );
     }
 
