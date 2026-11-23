@@ -89,7 +89,8 @@ test('воронка: тест → paywall → оплата → результа
   await expectNoHorizontalScroll(page)
   await page.getByRole('button', { name: /Оплатить/ }).click()
   await expect(page.getByRole('alert')).toHaveText('Проверьте адрес почты')
-  await page.locator('#email').fill('buyer@example.com')
+  // Почта своя у каждого проекта: база общая на прогон, а пробный период — один на почту.
+  await page.locator('#email').fill(`buyer-${test.info().project.name}@example.com`)
   await page.getByRole('button', { name: /Оплатить/ }).click()
   await expect(page.getByRole('heading', { name: 'Оплата прошла' })).toBeVisible()
 
@@ -133,6 +134,33 @@ test('отклонённый платёж показывает ошибку и �
   await page.getByRole('button', { name: /Оплатить/ }).click()
   await expect(page.getByRole('alert')).toHaveText('Платёж не прошёл. Попробуйте ещё раз.')
   await expect(page.locator('.iq')).toHaveCount(0)
+})
+
+test('второй пробный по той же почте: новая цена показана и списывается только после подтверждения', async ({ page, browser }) => {
+  const email = `twice-${test.info().project.name}@example.com`
+  const payTrial = async (p: Page) => {
+    await startTest(p)
+    await answerFrom(p, 1)
+    await expect(p.getByRole('heading', { name: 'Ваш отчёт готов' })).toBeVisible({ timeout: 15_000 })
+    await p.getByRole('button', { name: /Открыть результат — 29 ₽/ }).click()
+    await p.locator('#email').fill(email)
+    await p.getByRole('button', { name: 'Оплатить 29 ₽' }).click()
+  }
+  await payTrial(page)
+  await expect(page.getByRole('heading', { name: 'Оплата прошла' })).toBeVisible()
+
+  // Другой браузер — новый профиль: экран обещает пробный, но по этой почте он уже был.
+  const other = await browser.newContext()
+  const second = await other.newPage()
+  await payTrial(second)
+  await expect(second.getByRole('alert')).toHaveText('Цена изменилась: 399 ₽. Нажмите «Оплатить» ещё раз, чтобы подтвердить.')
+  await expect(second.locator('.iq')).toHaveCount(0)
+  await expect(second.getByRole('button', { name: 'Оплатить 399 ₽' })).toBeVisible()
+  await second.getByRole('button', { name: 'Оплатить 399 ₽' }).click()
+  await expect(second.getByRole('heading', { name: 'Оплата прошла' })).toBeVisible()
+  await expect(second.locator('.iq')).toBeVisible({ timeout: 10_000 })
+  await expect(second.getByText('Пробный период', { exact: true })).toHaveCount(0)
+  await other.close()
 })
 
 test('ответ с клавиатуры', async ({ page, isMobile }) => {

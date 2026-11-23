@@ -9,13 +9,14 @@ namespace Iq\Infra;
  *
  * Обычный запрос в БД за проверкой не ходит: номер последней применённой миграции лежит
  * в app/var/schema.version и сравнивается с номером последнего файла. При расхождении —
- * GET_LOCK, чтобы два одновременных запроса не применили одну миграцию дважды.
- * DDL в MySQL не откатывается, поэтому каждая миграция должна быть идемпотентной.
+ * GET_LOCK, чтобы два одновременных запроса не применили одну миграцию дважды (имя — с приставкой базы,
+ * Database::lockName: имена блокировок общие для всего сервера MySQL).
+ * DDL в MySQL не откатывается, поэтому каждая миграция должна быть идемпотентной. Команды миграций идут
+ * текстовым протоколом (exec): так в них работают PREPARE/EXECUTE — ими пишутся проверки «колонки ещё нет»,
+ * ведь ADD COLUMN IF NOT EXISTS в MySQL 8 нет.
  */
 final class Migrator
 {
-    private const string LOCK = 'iq_migrate';
-
     public function __construct(
         private readonly Database $db,
         private readonly string $dir,
@@ -36,7 +37,8 @@ final class Migrator
     /** @param array<int, string> $files */
     private function migrate(array $files): void
     {
-        $got = $this->db->one('SELECT GET_LOCK(?, 30) AS ok', [self::LOCK]);
+        $lock = $this->db->lockName('migrate');
+        $got = $this->db->one('SELECT GET_LOCK(?, 30) AS ok', [$lock]);
         if (($got['ok'] ?? null) !== 1) {
             throw new \RuntimeException('Не удалось получить блокировку миграций');
         }
@@ -52,14 +54,14 @@ final class Migrator
                     continue;
                 }
                 foreach (self::statements((string) file_get_contents($path)) as $sql) {
-                    $this->db->run($sql);
+                    $this->db->pdo()->exec($sql);
                 }
                 $this->db->run('INSERT INTO schema_migrations (version, applied_at) VALUES (?, UTC_TIMESTAMP(3))', [$version]);
                 $current = $version;
             }
             $this->writeVersion($current);
         } finally {
-            $this->db->run('SELECT RELEASE_LOCK(?)', [self::LOCK]);
+            $this->db->run('SELECT RELEASE_LOCK(?)', [$lock]);
         }
     }
 

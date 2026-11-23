@@ -17,10 +17,21 @@ final readonly class SlowRecordingProvider implements PaymentProvider
     {
     }
 
+    public function name(): string
+    {
+        return 'mock';
+    }
+
     public function charge(int $amount, string $currency, string $email, string $reference, string $idempotencyKey): Charge
     {
         file_put_contents($this->logFile, "$amount $idempotencyKey\n", FILE_APPEND | LOCK_EX);
         usleep($this->delayMicros);
         return new Charge('mock', true, null);
+    }
+
+    public function status(string $idempotencyKey): ?Charge
+    {
+        $log = (string) file_get_contents($this->logFile);
+        return str_contains($log, " $idempotencyKey\n") ? new Charge('mock', true, null) : null;
     }
 }
