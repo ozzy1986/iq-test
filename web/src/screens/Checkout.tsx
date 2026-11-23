@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { screen, track } from '../analytics'
 import { api, ApiError, date, isEmail, price, sleep, type SessionState } from '../api'
 import type { Nav } from '../App'
 import { Status, useTitle } from '../ui'
@@ -14,7 +15,11 @@ export default function Checkout({ state, onPaid, nav }: { state: SessionState; 
   const [error, setError] = useState('')
 
   useTitle('Оформление подписки')
-  useEffect(() => api.track('checkout_view', state.id), [state.id])
+  useEffect(() => {
+    screen('checkout')
+    track('checkout_view')
+    api.track('checkout_view', state.id)
+  }, [state.id])
 
   const submit = async (e: FormEvent) => {
     e.preventDefault()
@@ -23,6 +28,7 @@ export default function Checkout({ state, onPaid, nav }: { state: SessionState; 
       return
     }
     setError('')
+    track('checkout_submit')
     setStage('paying')
     try {
       const [next] = await Promise.all([api.checkout(state.id, email, offer.amount), sleep(1200)])
@@ -48,7 +54,7 @@ export default function Checkout({ state, onPaid, nav }: { state: SessionState; 
 
   return (
     <main className="screen checkout">
-      <button className="link-btn" onClick={() => nav(`/t/${state.id}`)} disabled={stage === 'paying'}>← Назад</button>
+      <button className="link-btn" data-track="back" onClick={() => nav(`/t/${state.id}`)} disabled={stage === 'paying'}>← Назад</button>
       <h1 className="title-page">Оформление подписки</h1>
 
       <div className="card">
@@ -73,7 +79,7 @@ export default function Checkout({ state, onPaid, nav }: { state: SessionState; 
         </div>
 
         {error && <p className="alert-error" role="alert">{error}</p>}
-        <button className="btn btn-primary btn-lg" type="submit" disabled={stage === 'paying'}>
+        <button className="btn btn-primary btn-lg" data-track="pay" type="submit" disabled={stage === 'paying'}>
           {stage === 'paying' ? 'Проводим платёж…' : `Оплатить ${price(offer.amount)}`}
         </button>
         <p className="fineprint">

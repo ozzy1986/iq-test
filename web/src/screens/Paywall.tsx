@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { screen, track } from '../analytics'
 import { api, clock, isEmail, price, type SessionState } from '../api'
 import type { Nav } from '../App'
 import { useTitle } from '../ui'
@@ -9,7 +10,11 @@ export default function Paywall({ state, onState, nav }: Props) {
   const { plan, offer } = state
   const preview = state.preview!
   useTitle('Ваш отчёт готов')
-  useEffect(() => api.track('paywall_view', state.id), [state.id])
+  useEffect(() => {
+    screen('paywall')
+    track('paywall_view')
+    api.track('paywall_view', state.id)
+  }, [state.id])
   const go = () => nav(`/t/${state.id}/checkout`)
 
   return (
@@ -68,7 +73,7 @@ export default function Paywall({ state, onState, nav }: Props) {
       <LeadForm state={state} onState={onState} />
 
       <div className="sticky-cta">
-        <button className="btn btn-primary btn-lg" onClick={go}>Открыть результат — {price(offer.amount)}</button>
+        <button className="btn btn-primary btn-lg" data-track="pay" onClick={go}>Открыть результат — {price(offer.amount)}</button>
       </div>
     </main>
   )
@@ -111,7 +116,7 @@ function LeadForm({ state, onState }: Pick<Props, 'state' | 'onState'>) {
         <input id="lead-email" type="email" inputMode="email" autoComplete="email" placeholder="you@example.com"
           autoCapitalize="none" spellCheck={false} value={email} onChange={(e) => setEmail(e.target.value)}
           disabled={busy} aria-invalid={!!error} />
-        <button className="btn btn-ghost" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
+        <button className="btn btn-ghost" data-track="lead_submit" type="submit" disabled={busy}>{busy ? 'Сохраняем…' : 'Сохранить'}</button>
       </div>
       {error && <p className="alert-error" role="alert">{error}</p>}
     </form>
