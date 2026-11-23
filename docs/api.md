@@ -184,7 +184,7 @@ Result = {
   review: { n, category, difficulty, prompt, series: string|null, figure: object|null,
             your: Option|null, right: Option, is_correct: bool, explain: string }[30],
   history: { id, finished_at: iso, iq, current: bool }[],  // все завершённые прохождения профиля по finished_at
-  figures: { name, years, field, iq }[3],          // исторические личности с ближайшей оценкой IQ (по возрастанию iq)
+  figures: { name, years, field, iq }[0..3],       // личности с популярной оценкой IQ не дальше 15 пунктов (по возрастанию iq); может быть пустым
   subscription: Subscription
 }
 ```
