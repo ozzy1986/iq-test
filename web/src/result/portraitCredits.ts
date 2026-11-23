@@ -37,11 +37,6 @@ export const PORTRAIT_CREDITS: Record<string, PortraitCredit> = {
     "license": "Public domain",
     "url": "https://commons.wikimedia.org/wiki/File:Abraham_Lincoln_O-77_matte_collodion_print.jpg"
   },
-  "/figures/picasso.webp": {
-    "author": "Argentina. Revista Vea y Lea",
-    "license": "Public domain",
-    "url": "https://commons.wikimedia.org/wiki/File:Pablo_picasso_1.jpg"
-  },
   "/figures/bach.webp": {
     "author": "Elias Gottlob Haussmann",
     "license": "Public domain",
@@ -77,11 +72,6 @@ export const PORTRAIT_CREDITS: Record<string, PortraitCredit> = {
     "license": "Public domain",
     "url": "https://commons.wikimedia.org/wiki/File:Mikhail_lermontov.jpg"
   },
-  "/figures/churchill.webp": {
-    "author": "Unknown author",
-    "license": "Public domain",
-    "url": "https://commons.wikimedia.org/wiki/File:Sir_Winston_Churchill_-_19086236948_(restored).jpg"
-  },
   "/figures/beethoven.webp": {
     "author": "Joseph Karl Stieler",
     "license": "Public domain",
@@ -91,11 +81,6 @@ export const PORTRAIT_CREDITS: Record<string, PortraitCredit> = {
     "author": "Unknown author",
     "license": "Public domain",
     "url": "https://commons.wikimedia.org/wiki/File:Dmitri_Mendeleev.jpg"
-  },
-  "/figures/capablanca.webp": {
-    "author": "AnonymousUnknown author (Keystone-France)",
-    "license": "Public domain",
-    "url": "https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1931.jpg"
   },
   "/figures/pushkin.webp": {
     "author": "Orest Kiprensky",

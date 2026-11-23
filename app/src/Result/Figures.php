@@ -30,7 +30,6 @@ final class Figures
         ['slug' => 'pavlov', 'name' => 'Иван Павлов', 'years' => '1849–1936', 'field' => 'физиолог', 'iq' => 125],
         ['slug' => 'tchaikovsky', 'name' => 'Пётр Чайковский', 'years' => '1840–1893', 'field' => 'композитор', 'iq' => 125],
         ['slug' => 'lincoln', 'name' => 'Абрахам Линкольн', 'years' => '1809–1865', 'field' => 'политик', 'iq' => 125],
-        ['slug' => 'picasso', 'name' => 'Пабло Пикассо', 'years' => '1881–1973', 'field' => 'художник', 'iq' => 125],
         ['slug' => 'bach', 'name' => 'Иоганн Себастьян Бах', 'years' => '1685–1750', 'field' => 'композитор', 'iq' => 130],
         ['slug' => 'chopin', 'name' => 'Фредерик Шопен', 'years' => '1810–1849', 'field' => 'композитор', 'iq' => 130],
         ['slug' => 'dostoevsky', 'name' => 'Фёдор Достоевский', 'years' => '1821–1881', 'field' => 'писатель', 'iq' => 130],
@@ -38,10 +37,8 @@ final class Figures
         ['slug' => 'catherine2', 'name' => 'Екатерина II', 'years' => '1729–1796', 'field' => 'императрица', 'iq' => 130],
         ['slug' => 'napoleon', 'name' => 'Наполеон Бонапарт', 'years' => '1769–1821', 'field' => 'полководец', 'iq' => 135],
         ['slug' => 'lermontov', 'name' => 'Михаил Лермонтов', 'years' => '1814–1841', 'field' => 'поэт', 'iq' => 135],
-        ['slug' => 'churchill', 'name' => 'Уинстон Черчилль', 'years' => '1874–1965', 'field' => 'политик', 'iq' => 135],
         ['slug' => 'beethoven', 'name' => 'Людвиг ван Бетховен', 'years' => '1770–1827', 'field' => 'композитор', 'iq' => 140],
         ['slug' => 'mendeleev', 'name' => 'Дмитрий Менделеев', 'years' => '1834–1907', 'field' => 'учёный', 'iq' => 140],
-        ['slug' => 'capablanca', 'name' => 'Хосе Рауль Капабланка', 'years' => '1888–1942', 'field' => 'шахматист', 'iq' => 140],
         ['slug' => 'pushkin', 'name' => 'Александр Пушкин', 'years' => '1799–1837', 'field' => 'поэт', 'iq' => 145],
         ['slug' => 'michelangelo', 'name' => 'Микеланджело', 'years' => '1475–1564', 'field' => 'скульптор', 'iq' => 145],
         ['slug' => 'tolstoy', 'name' => 'Лев Толстой', 'years' => '1828–1910', 'field' => 'писатель', 'iq' => 150],
@@ -71,7 +68,7 @@ final class Figures
      *
      * @var list<string>
      */
-    public const array PORTRAITS = ['bach', 'beethoven', 'capablanca', 'catherine2', 'chekhov', 'chopin', 'churchill', 'curie', 'darwin', 'dostoevsky', 'einstein', 'euler', 'fischer', 'franklin', 'galileo', 'gauss', 'goethe', 'gogol', 'kovalevskaya', 'leonardo', 'lermontov', 'lincoln', 'lobachevsky', 'lomonosov', 'mendeleev', 'michelangelo', 'mozart', 'napoleon', 'newton', 'pascal', 'pavlov', 'picasso', 'pushkin', 'rachmaninoff', 'ramanujan', 'rembrandt', 'shakespeare', 'tchaikovsky', 'tesla', 'tolstoy'];
+    public const array PORTRAITS = ['bach', 'beethoven', 'catherine2', 'chekhov', 'chopin', 'curie', 'darwin', 'dostoevsky', 'einstein', 'euler', 'fischer', 'franklin', 'galileo', 'gauss', 'goethe', 'gogol', 'kovalevskaya', 'leonardo', 'lermontov', 'lincoln', 'lobachevsky', 'lomonosov', 'mendeleev', 'michelangelo', 'mozart', 'napoleon', 'newton', 'pascal', 'pavlov', 'pushkin', 'rachmaninoff', 'ramanujan', 'rembrandt', 'shakespeare', 'tchaikovsky', 'tesla', 'tolstoy'];
 
     /**
      * Случайные (но стабильные для сессии) личности из тех, кто не дальше 15 пунктов от IQ.

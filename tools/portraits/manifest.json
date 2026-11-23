@@ -83,18 +83,6 @@
    0.7
   ]
  },
- "picasso": {
-  "name": "Пабло Пикассо",
-  "file": "Pablo_picasso_1.jpg",
-  "page": "https://commons.wikimedia.org/wiki/File:Pablo_picasso_1.jpg",
-  "license": "Public domain",
-  "author": "Argentina. Revista Vea y Lea",
-  "crop": [
-   0.5,
-   0.42,
-   1.0
-  ]
- },
  "bach": {
   "name": "Иоганн Себастьян Бах",
   "file": "Johann_Sebastian_Bach.jpg",
@@ -179,18 +167,6 @@
    0.7
   ]
  },
- "churchill": {
-  "name": "Уинстон Черчилль",
-  "file": "Sir_Winston_Churchill_-_19086236948_(restored).jpg",
-  "page": "https://commons.wikimedia.org/wiki/File:Sir_Winston_Churchill_-_19086236948_(restored).jpg",
-  "license": "Public domain",
-  "author": "Unknown author",
-  "crop": [
-   0.5,
-   0.3,
-   0.7
-  ]
- },
  "beethoven": {
   "name": "Людвиг ван Бетховен",
   "file": "Joseph_Karl_Stieler's_Beethoven_mit_dem_Manuskript_der_Missa_solemnis.jpg",
@@ -209,18 +185,6 @@
   "page": "https://commons.wikimedia.org/wiki/File:Dmitri_Mendeleev.jpg",
   "license": "Public domain",
   "author": "Unknown author",
-  "crop": [
-   0.5,
-   0.3,
-   0.7
-  ]
- },
- "capablanca": {
-  "name": "Хосе Рауль Капабланка",
-  "file": "José_Raúl_Capablanca_1931.jpg",
-  "page": "https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1931.jpg",
-  "license": "Public domain",
-  "author": "AnonymousUnknown author (Keystone-France)",
   "crop": [
    0.5,
    0.3,
