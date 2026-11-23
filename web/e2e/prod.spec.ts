@@ -346,12 +346,13 @@ test('шрифты: два preload-файла (latin, cyrillic), лишние п
 })
 
 test('оплата и результат — отдельные чанки: в стартовый JS не входят, после первого ответа подгружаются заранее', async ({ page }) => {
+  // IqCard и StarMap живут в чанках результата (IqCard — общий с экраном /s/…), не в стартовом.
   const js: string[] = []
   page.on('response', (r) => {
     const p = new URL(r.url()).pathname
     if (p.startsWith('/assets/') && p.endsWith('.js')) js.push(p)
   })
-  const lazy = () => js.filter((p) => /\/(Paywall|Checkout|Result)-/.test(p)).length
+  const lazy = () => js.filter((p) => /\/(Checkout|Result|IqCard)-/.test(p)).length
   await page.goto('/')
   await expect(page.locator('#test .option').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
@@ -359,4 +360,46 @@ test('оплата и результат — отдельные чанки: в �
   await page.locator('#test .option').first().click()
   await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
   await expect.poll(lazy, { timeout: 10_000 }).toBe(3)
+  expect(js.some((p) => /\/Shared-/.test(p))).toBe(false) // страница друга — только по своей ссылке
+})
+
+// ---- «Поделиться» и страница друга /s/{id} (задача 6.7): блок iq-share вставляет index.php ----
+
+test('ссылка «поделиться»: страница друга показывает IQ, кнопка ведёт на главную с тестом', async ({ page, browser, baseURL }) => {
+  const origin = baseURL!
+  const headers = { Origin: origin }
+  await page.goto('/')
+  const s = await (await page.request.post('/api/sessions', { data: {}, headers })).json()
+  for (const q of s.questions) await page.request.put(`/api/sessions/${s.id}/answers/${q.id}`, { data: { option: 0 }, headers })
+  const done = await (await page.request.post(`/api/sessions/${s.id}/finish`, { headers })).json()
+  const email = `share-${test.info().project.name}-${Date.now()}@example.com`
+  expect((await page.request.post(`/api/sessions/${s.id}/checkout`, { data: { email, expected_amount: done.offer.amount }, headers })).status()).toBe(200)
+  const share = await (await page.request.post(`/api/sessions/${s.id}/share`, { headers })).json()
+  expect(share.url).toMatch(/\/s\/[\w-]{16}$/)
+
+  // Друг открывает ссылку в своём браузере: без cookie, без запросов к API за результатом.
+  const ctx = await browser.newContext({ baseURL: origin, userAgent: await page.evaluate(() => navigator.userAgent) })
+  const friend = await ctx.newPage()
+  const problems = watchProblems(friend)
+  const api = watchApi(friend)
+  const res = await friend.goto(new URL(share.url).pathname)
+  expect(res!.status()).toBe(200)
+  expect(await friend.locator('meta[property="og:image"]').getAttribute('content')).toContain('/api/share/')
+  await expect(friend.getByRole('heading', { level: 1 })).toHaveText('Ваш друг прошёл IQ-тест')
+  await expect(friend.locator('.iqcard-sr')).toHaveText(`IQ друга: ${done.preview.iq}`)
+  await expect(friend.getByText(`Выше, чем у ${done.preview.percentile}% людей`)).toBeVisible()
+  await expect(friend.getByRole('heading', { name: done.preview.level.title })).toBeVisible()
+  expect(api.calls.filter((c) => !/^POST \/api\/(events|collect)$/.test(c))).toEqual([])
+
+  // «Начать тест» в шапке — на главную, где тест начинается с первого задания.
+  await friend.locator('.site-header').getByRole('button', { name: 'Начать тест' }).click()
+  await expect(friend).toHaveURL(/\/$/)
+  await expect(friend.locator('#test .option').first()).toBeVisible()
+  expect(problems).toEqual([])
+
+  // Неизвестная ссылка: 404 и понятный экран.
+  const missing = await friend.goto('/s/AAAAAAAAAAAAAAAA')
+  expect(missing!.status()).toBe(404)
+  await expect(friend.getByRole('heading', { name: 'Ссылка не найдена' })).toBeVisible()
+  await ctx.close()
 })

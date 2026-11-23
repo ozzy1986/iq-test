@@ -3,11 +3,13 @@ import { screen } from './analytics'
 import { api, ApiError, progress, saved, type Progress, type SessionState } from './api'
 import { reducedMotion } from './motion'
 import Home from './screens/Home'
-import { Checkout, Paywall, ResultScreen } from './screens/lazy'
+import { Checkout, ResultScreen, SharedScreen } from './screens/lazy'
 import Quiz from './screens/Quiz'
 import { ErrorBoundary, Status } from './ui'
 
 const ROUTE = /^\/t\/([0-9a-f-]{36})(\/checkout)?\/?$/
+/** Результат друга: /s/{share_id}. Сам результат страница получает от сервера (блок iq-share), id клиенту не нужен. */
+const SHARED = /^\/s\/[^/]+\/?$/
 
 export type Nav = (path: string, replace?: boolean) => void
 
@@ -72,10 +74,11 @@ export default function App() {
   }, [nav])
 
   const match = path.match(ROUTE)
+  const shared = !match && SHARED.test(path)
 
   // На главной: есть ли прохождение, которое можно продолжить. Новому посетителю запрос не нужен (ничего не сохранено).
   useEffect(() => {
-    if (match) return
+    if (match || shared) return
     const id = saved.get()
     if (!id) return setResume(null)
     const known = progress.get(id)
@@ -92,7 +95,9 @@ export default function App() {
 
   const toTest = useCallback(() => scrollTo({ top: 0, behavior: reducedMotion() ? 'auto' : 'smooth' }), [])
   const resumable = resume?.status === 'started'
-  const showCta = !match && cta
+  // На странице друга кнопка в шапке видна сразу и ведёт на главную обычной загрузкой: первое задание приходит только
+  // со страницей «/» (блок iq-first), так тест начинается сразу, а не с запасной кнопки.
+  const showCta = shared || (!match && cta)
 
   return (
     <div className="app">
@@ -103,9 +108,9 @@ export default function App() {
           </a>
           {!match && (
             <button className={'btn btn-primary nav-cta' + (showCta ? ' shown' : '')} aria-hidden={!showCta} tabIndex={showCta ? 0 : -1}
-              data-track={resumable ? 'resume_test' : 'start_test'}
-              onClick={() => (resumable ? nav(`/t/${resume.id}`) : toTest())}>
-              {resumable ? 'Продолжить тест' : 'Начать тест'}
+              data-track={shared ? 'shared_header_start' : resumable ? 'resume_test' : 'start_test'}
+              onClick={() => (shared ? location.assign('/') : resumable ? nav(`/t/${resume.id}`) : toTest())}>
+              {!shared && resumable ? 'Продолжить тест' : 'Начать тест'}
             </button>
           )}
         </div>
@@ -113,12 +118,16 @@ export default function App() {
       <ErrorBoundary key={path}>
         {match
           ? <Flow key={match[1]} id={match[1]} checkout={!!match[2]} nav={nav} start={start} starting={starting} />
-          : <Home nav={nav} resume={resume} onEnter={enter} onCta={setCta} toTest={toTest} />}
+          : shared
+            ? <Suspense fallback={<Status />}><SharedScreen /></Suspense>
+            : <Home nav={nav} resume={resume} onEnter={enter} onCta={setCta} toTest={toTest} />}
       </ErrorBoundary>
       <footer className="site-footer">
         <div className="footer-inner">
           <p>© {new Date().getFullYear()} IQ-тест</p>
           <p>Самозанятый, ИНН 930201331920</p>
+          {/* Лицензия базы городов (CC BY 4.0) требует ссылку на источник. */}
+          <p><a className="footer-link" href="https://db-ip.com" target="_blank" rel="noopener">IP Geolocation by DB-IP</a></p>
         </div>
       </footer>
     </div>
@@ -163,11 +172,10 @@ function Flow({ id, checkout, nav, start, starting }: FlowProps) {
   if (state.status === 'started') return <Quiz state={state} onFinished={setState} enterTop={entered?.top} />
   return (
     <Suspense fallback={<Status />}>
-      {state.access
-        ? <ResultScreen state={state} onState={setState} retake={start} retaking={starting} />
-        : checkout
-          ? <Checkout state={state} onPaid={(s) => { setState(s); nav(`/t/${id}`, true) }} nav={nav} />
-          : <Paywall state={state} onState={setState} nav={nav} />}
+      {checkout && !state.access
+        ? <Checkout state={state} onPaid={(s) => { setState(s); nav(`/t/${id}`, true) }} nav={nav} />
+        // Без подписки — бесплатный IQ и предложение открыть отчёт; с подпиской — полный отчёт.
+        : <ResultScreen state={state} onState={setState} nav={nav} retake={start} retaking={starting} />}
     </Suspense>
   )
 }

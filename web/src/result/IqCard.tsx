@@ -1,8 +1,18 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useId, useRef } from 'react'
 import { reducedMotion } from '../motion'
 import './IqCard.css'
 
-type Props = { iq: number; margin: number; percentile: number; level: { title: string; text: string } }
+type Props = {
+  iq: number
+  /** Погрешность; на чужом результате (/s/…) её нет. */
+  margin?: number
+  percentile: number
+  level: { title: string; text?: string }
+  /** Подпись маркера на кривой. */
+  tag?: string
+  /** Чей результат — для экранного диктора. */
+  who?: string
+}
 
 const W = 320, H = 120, LO = 55, HI = 145, BASE = H - 22, TOP = 28, FROM = 70, MS = 1200
 const px = (v: number) => ((v - LO) / (HI - LO)) * W
@@ -14,7 +24,11 @@ let line = ''
 for (let v = LO; v <= HI; v++) line += `${line ? 'L' : 'M'}${px(v).toFixed(1)} ${py(v).toFixed(1)}`
 const area = `${line}L${W} ${BASE}L0 ${BASE}Z`
 
-export default function IqCard({ iq, margin, percentile, level }: Props) {
+export default function IqCard({ iq, margin, percentile, level, tag: mark = 'Вы', who = 'IQ' }: Props) {
+  // id клипа уникален на странице: две карточки (или карточка и её копия при переходе) не делят один clipPath.
+  const clipId = 'iqc' + useId().replace(/[^\w-]/g, '')
+  // Ширина ярлыка под текст («Вы», «Друг»): шрифт 10px, примерно 6.5px на букву.
+  const half = Math.max(16, Math.ceil(mark.length * 3.4 + 7))
   const num = useRef<HTMLSpanElement>(null)
   const clip = useRef<SVGRectElement>(null)
   const vline = useRef<SVGLineElement>(null)
@@ -36,7 +50,7 @@ export default function IqCard({ iq, margin, percentile, level }: Props) {
       vline.current?.setAttribute('y2', String(BASE))
       dot.current?.setAttribute('cx', x.toFixed(1))
       dot.current?.setAttribute('cy', y.toFixed(1))
-      tag.current?.setAttribute('transform', `translate(${Math.min(W - 16, Math.max(16, x)).toFixed(1)} 0)`)
+      tag.current?.setAttribute('transform', `translate(${Math.min(W - half, Math.max(half, x)).toFixed(1)} 0)`)
     }
     if (skip) { draw(1); return }
     draw(0)
@@ -49,32 +63,32 @@ export default function IqCard({ iq, margin, percentile, level }: Props) {
     }
     raf = requestAnimationFrame(step)
     return () => cancelAnimationFrame(raf)
-  }, [iq, skip])
+  }, [iq, skip, half])
 
   return (
     <section className="iqcard">
       <p className="iqcard-num">
-        <span className="iqcard-sr">IQ {iq}, погрешность ±{margin}</span>
+        <span className="iqcard-sr">{who} {iq}{margin != null && `, погрешность ±${margin}`}</span>
         <span aria-hidden="true">
           <span className="iqcard-value" ref={num}>{skip ? iq : Math.min(FROM, iq)}</span>
-          <small>±{margin}</small>
+          {margin != null && <small>±{margin}</small>}
         </span>
       </p>
       <svg className="iqcard-bell" viewBox={`0 0 ${W} ${H}`} aria-hidden="true" focusable="false">
-        <defs><clipPath id="iqcard-clip"><rect ref={clip} x="0" y="0" width="0" height={H} /></clipPath></defs>
-        <path d={area} className="iqcard-area" clipPath="url(#iqcard-clip)" />
+        <defs><clipPath id={clipId}><rect ref={clip} x="0" y="0" width="0" height={H} /></clipPath></defs>
+        <path d={area} className="iqcard-area" clipPath={`url(#${clipId})`} />
         <path d={line} className="iqcard-line" pathLength={1} />
         <line ref={vline} className="iqcard-mark" />
         <circle ref={dot} className="iqcard-dot" r="5" />
         <g ref={tag} className="iqcard-tag">
-          <rect x="-16" y="0" width="32" height="15" rx="7.5" />
-          <text y="11" textAnchor="middle">Вы</text>
+          <rect x={-half} y="0" width={half * 2} height="15" rx="7.5" />
+          <text y="11" textAnchor="middle">{mark}</text>
         </g>
         {ticks.map((v) => <text key={v} x={px(v)} y={H - 4} textAnchor="middle" className="iqcard-tick">{v}</text>)}
       </svg>
       <p className="iqcard-pct">Выше, чем у <b>{percentile}%</b> людей</p>
       <h2 className="iqcard-title">{level.title}</h2>
-      <p className="iqcard-text">{level.text}</p>
+      {level.text && <p className="iqcard-text">{level.text}</p>}
     </section>
   )
 }

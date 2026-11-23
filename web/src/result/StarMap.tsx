@@ -5,7 +5,7 @@ import './StarMap.css'
 /** value — доля верных ответов 0..1; null — значение закрыто (платные данные на клиент не приходят). */
 export type Skill = { key: string; title: string; value: number | null }
 
-type Props = { skills: Skill[]; locked: boolean; onUnlock?: () => void; cta?: string }
+type Props = { skills: Skill[]; locked: boolean; onUnlock?: () => void; cta?: string; /** data-track кнопки (docs/analytics.md). */ track?: string }
 
 // Геометрия в единицах viewBox: квадрат не нужен — сверху и снизу место под подписи, а CTA садится ниже центра.
 const W = 360
@@ -42,7 +42,7 @@ const Lock = () => (
   </svg>
 )
 
-export default function StarMap({ skills, locked, onUnlock, cta = 'Открыть полный профиль' }: Props) {
+export default function StarMap({ skills, locked, onUnlock, cta = 'Открыть полный профиль', track }: Props) {
   const [still] = useState(reducedMotion)
   const uid = useId().replace(/[^\w-]/g, '')
   const n = skills.length
@@ -145,7 +145,7 @@ export default function StarMap({ skills, locked, onUnlock, cta = 'Открыт�
           ))}
         </div>
         {locked && (
-          <button type="button" className="sm-cta" style={ms(pts[0].t + 400)} onClick={onUnlock}>
+          <button type="button" className="sm-cta" style={ms(pts[0].t + 400)} onClick={onUnlock} data-track={track}>
             <Lock />
             {cta}
           </button>

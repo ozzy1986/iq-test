@@ -1,12 +1,32 @@
 import { useEffect, useState } from 'react'
 import { screen } from '../analytics'
 import { api, clock, date, price, type Result, type SessionState } from '../api'
+import type { Nav } from '../App'
 import { Matrix, OptionBody } from '../Figure'
+import IqCard from '../result/IqCard'
+import Locked from '../result/Locked'
+import { Certificate, Dynamics, Figures, ShareButton } from '../result/Extras'
+import StarMap from '../result/StarMap'
+import '../result/Result.css'
 import { Status, useTitle } from '../ui'
 
-type Props = { state: SessionState; onState: (s: SessionState) => void; retake: () => void; retaking: boolean }
+type Props = {
+  state: SessionState
+  onState: (s: SessionState) => void
+  nav: Nav
+  retake: () => void
+  retaking: boolean
+}
 
-export default function ResultScreen({ state, onState, retake, retaking }: Props) {
+/**
+ * Экран завершённого теста. IQ бесплатен всем (SessionState.preview); без подписки рядом — предложение открыть
+ * отчёт, с подпиской — полный отчёт из /result. Без доступа /result не запрашивается: ответ был бы 402.
+ */
+export default function ResultScreen(props: Props) {
+  return props.state.access ? <Full {...props} /> : <Locked state={props.state} onState={props.onState} nav={props.nav} />
+}
+
+function Full({ state, onState, retake, retaking }: Props) {
   const [result, setResult] = useState<Result | null>(null)
   const [error, setError] = useState('')
 
@@ -23,19 +43,13 @@ export default function ResultScreen({ state, onState, retake, retaking }: Props
 
   return (
     <main className="screen result">
-      <section className="card score">
-        <p className="chip chip-accent">Ваш результат</p>
-        <h1 className="iq" aria-label={`Ваш IQ — ${result.iq}, погрешность ${result.margin}`}>
-          {result.iq}<small>±{result.margin}</small>
-        </h1>
-        <p className="level">{result.level.title}</p>
-        <Bell iq={result.iq} />
-        <p className="percentile">Выше, чем у <b>{result.percentile}%</b> людей</p>
-        <p className="muted">{result.level.text}</p>
-        <ul className="facts small">
-          <li><b>{result.correct}/{result.total}</b><span>верных ответов</span></li>
-          <li><b>{clock(result.duration_sec)}</b><span>время</span></li>
-        </ul>
+      <header className="result-head">
+        <h1>Ваш результат</h1>
+        <p><span className="done-mark" aria-hidden="true">✓</span>{result.correct} из {result.total} верных ответов за {clock(result.duration_sec)}</p>
+      </header>
+
+      <div className="result-top">
+        <IqCard iq={result.iq} margin={result.margin} percentile={result.percentile} level={result.level} />
         <details className="method">
           <summary><span><b>Как посчитан результат</b></span></summary>
           <p>
@@ -53,40 +67,48 @@ export default function ResultScreen({ state, onState, retake, retaking }: Props
             Точный IQ определяет только очный тест у психолога.
           </p>
         </details>
-      </section>
+      </div>
 
       <section>
         <h2>Профиль по навыкам</h2>
-        <div className="card">
-          {result.breakdown.map((b) => (
-            <div className="bar-row" key={b.key}>
-              <span>{b.title}<em>{b.correct} из {b.total}</em></span>
-              <div className="bar"><div style={{ width: `${Math.max(4, (b.correct / b.total) * 100)}%` }} /></div>
-            </div>
-          ))}
-        </div>
+        <StarMap locked={false}
+          skills={result.breakdown.map((b) => ({ key: b.key, title: b.title, value: b.total ? b.correct / b.total : 0 }))} />
+        <ul className="skill-list">
+          {result.breakdown.map((b) => <li key={b.key}><span>{b.title}</span><b>{b.correct} из {b.total}</b></li>)}
+        </ul>
       </section>
 
       <section>
-        <h2>Главные выводы</h2>
+        <h2>Сильные стороны и зоны роста</h2>
         <ul className="insights">
           {result.insights.map((text) => <li key={text}>{text}</li>)}
         </ul>
       </section>
 
+      {result.figures.length > 0 && <Figures items={result.figures} iq={result.iq} />}
+
       <section>
         <h2>Динамика</h2>
         <div className="card">
-          <History items={result.history} />
+          {result.history.length > 1 && <Dynamics items={result.history} />}
           <p className="muted">
             {result.history.length > 1
               ? 'Каждая попытка — новый набор заданий, поэтому рост результата отражает навык, а не память.'
               : 'Пройдите тест ещё раз через несколько дней: задания будут новыми, а результат появится на графике.'}
           </p>
           <button className="btn btn-primary" data-track="retake" onClick={retake} disabled={retaking}>
-            {retaking ? 'Готовим тест…' : 'Пройти ещё раз с новыми заданиями'}
+            {retaking ? 'Готовим тест…' : 'Пройти ещё раз'}
           </button>
         </div>
+      </section>
+
+      <section>
+        <h2>Поделиться результатом</h2>
+        <div className="card share-card">
+          <p className="muted">Ссылка откроет карточку с вашим IQ — с красивым превью в мессенджерах. Ответы и почта не видны.</p>
+          <ShareButton id={state.id} />
+        </div>
+        <Certificate id={state.id} />
       </section>
 
       <section>
@@ -95,7 +117,7 @@ export default function ResultScreen({ state, onState, retake, retaking }: Props
           {result.review.map((r) => (
             <details key={r.n}>
               <summary>
-                <i className={r.is_correct ? 'mark ok' : 'mark bad'}>{r.is_correct ? '✓' : '✕'}</i>
+                <i className={r.is_correct ? 'mark ok' : 'mark bad'} aria-label={r.is_correct ? 'Верно' : 'Неверно'}>{r.is_correct ? '✓' : '✕'}</i>
                 <span><b>Вопрос {r.n}</b><em>{r.category} · сложность {r.difficulty} из 5</em></span>
               </summary>
               <p>{r.prompt}</p>
@@ -118,21 +140,6 @@ export default function ResultScreen({ state, onState, retake, retaking }: Props
         психометрическую диагностику.
       </p>
     </main>
-  )
-}
-
-function History({ items }: { items: Result['history'] }) {
-  const max = Math.max(...items.map((i) => i.iq), 130)
-  return (
-    <ol className="history" aria-label="История прохождений">
-      {items.slice(-8).map((item) => (
-        <li key={item.id} className={item.current ? 'current' : ''}>
-          <b>{item.iq}</b>
-          <div style={{ height: `${Math.max(12, ((item.iq - 50) / (max - 50)) * 100)}%` }} />
-          <span>{new Date(item.finished_at).toLocaleDateString('ru-RU', { day: 'numeric', month: 'short' })}</span>
-        </li>
-      ))}
-    </ol>
   )
 }
 
@@ -184,29 +191,5 @@ function SubscriptionCard({ state, onState }: Pick<Props, 'state' | 'onState'>) 
         <p className="fineprint">Оплата — демо, деньги не списывались.</p>
       </div>
     </section>
-  )
-}
-
-/** Колокол нормального распределения N(100, 15) с отметкой результата. */
-function Bell({ iq }: { iq: number }) {
-  const W = 320, H = 96, LO = 55, HI = 145
-  const x = (v: number) => ((v - LO) / (HI - LO)) * W
-  const y = (v: number) => H - 6 - Math.exp(-((v - 100) ** 2) / (2 * 15 ** 2)) * (H - 16)
-  const pts = (to: number) => {
-    const out: string[] = []
-    for (let v = LO; v <= to; v += 1) out.push(`${x(v).toFixed(1)},${y(v).toFixed(1)}`)
-    return out.join(' ')
-  }
-  const at = Math.min(HI - 2, Math.max(LO + 2, iq))
-  return (
-    <svg className="bell" viewBox={`0 0 ${W} ${H + 16}`} role="img" aria-label={`Положение результата ${iq} на шкале IQ`}>
-      <polygon points={`${x(LO)},${H - 6} ${pts(at)} ${x(at)},${H - 6}`} className="bell-fill" />
-      <polyline points={pts(HI)} className="bell-line" />
-      <line x1={x(at)} x2={x(at)} y1={y(at) - 6} y2={H - 6} className="bell-mark" />
-      <circle cx={x(at)} cy={y(at)} r="5" className="bell-dot" />
-      {[70, 85, 100, 115, 130].map((v) => (
-        <text key={v} x={x(v)} y={H + 10} textAnchor="middle" className="bell-tick">{v}</text>
-      ))}
-    </svg>
   )
 }

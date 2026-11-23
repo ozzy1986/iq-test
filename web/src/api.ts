@@ -45,8 +45,23 @@ export type SessionState = {
   access: boolean
   email: string | null
   lead_email: string | null
-  preview?: { duration_sec: number; answered: number; total: number; categories: string[] }
+  /** Бесплатная часть результата: есть только у завершённого прохождения, подписка не нужна. */
+  preview?: Preview
 }
+/** Бесплатно после завершения (docs/api.md): IQ и одна самая сильная категория. Остальное — только в Result. */
+export type Preview = {
+  duration_sec: number
+  answered: number
+  total: number
+  categories: string[]
+  iq: number
+  margin: number
+  percentile: number
+  level: { title: string; text: string }
+  teaser: { key: string; title: string; correct: number; total: number }
+}
+/** Историческая личность с популярной ретроспективной оценкой IQ (не измерение). */
+export type Figure = { name: string; years: string; field: string; iq: number }
 export type Result = {
   iq: number
   margin: number
@@ -70,8 +85,11 @@ export type Result = {
     is_correct: boolean
     explain: string
   }[]
+  /** Три личности с ближайшей оценкой, по возрастанию iq. */
+  figures: Figure[]
   subscription: Subscription
 }
+export type Share = { url: string; image: string }
 
 export class ApiError extends Error {
   /** offer — новая цена при 409 «Цена изменилась» у оплаты: показать её и дождаться подтверждения. */
@@ -137,6 +155,13 @@ export const api = {
     request<SessionState>('POST', `/sessions/${id}/checkout`, { email, expected_amount: expectedAmount }),
   cancel: (id: string) => request<SessionState>('POST', `/sessions/${id}/subscription/cancel`),
   result: (id: string) => request<Result>('GET', `/sessions/${id}/result`),
+  /** Ссылка «поделиться»: идемпотентно, повторный вызов вернёт ту же. Только при подписке. */
+  share: (id: string) => request<Share>('POST', `/sessions/${id}/share`),
+  /** Адрес PDF-сертификата: скачивается обычной ссылкой (Content-Disposition: attachment), cookie уходит сама. */
+  certificateUrl: (id: string, name: string) => {
+    const n = name.trim().slice(0, 60)
+    return `/api/sessions/${id}/certificate` + (n ? `?name=${encodeURIComponent(n)}` : '')
+  },
   track: (name: string, session_id?: string) => {
     request('POST', '/events', { name, session_id }).catch(() => {})
   },

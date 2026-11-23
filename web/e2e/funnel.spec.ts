@@ -49,7 +49,17 @@ async function answerFrom(page: Page, first: number, shots?: string) {
   }
 }
 
-test('воронка: тест → paywall → оплата → результат → повторное прохождение', async ({ page }) => {
+test('воронка: тест → бесплатный IQ → оплата → полный отчёт → повторное прохождение', async ({ page, isMobile }) => {
+  // Системного меню «поделиться» нет — проверяем копирование; буфер обмена подменён, чтобы прочитать ссылку.
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, 'share', { value: undefined, configurable: true })
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText: async (t: string) => { (window as unknown as { __copied: string }).__copied = t } },
+      configurable: true,
+    })
+  })
+  const resultCalls: string[] = []
+  page.on('request', (r) => { if (/\/api\/sessions\/[^/]+\/result$/.test(r.url())) resultCalls.push(r.url()) })
   // Обычное прохождение не упирается в лимиты частоты и не получает 5xx.
   const bad: string[] = []
   page.on('response', (r) => { if (r.url().includes('/api/') && (r.status() === 429 || r.status() >= 500)) bad.push(`${r.status()} ${r.url()}`) })
@@ -77,25 +87,38 @@ test('воронка: тест → paywall → оплата → результа
 
   await answerFrom(page, 3, 'quiz')
 
-  // Paywall: отчёт готов, но сам результат не показан.
-  await expect(page.getByRole('heading', { name: 'Ваш отчёт готов' })).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.iq')).toHaveCount(0)
-  await expect(page.getByText('Затем, если не отменить')).toBeVisible() // полная цена рядом с пробной
-  await expect(page.getByText('399 ₽ в месяц', { exact: true })).toBeVisible()
-  await shot(page, 'paywall')
+  // Закрытый результат: IQ виден бесплатно, полный отчёт (/result) не запрашивается.
+  await expect(page.getByRole('heading', { name: 'Ваш результат', level: 1 })).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.iqcard-sr')).toHaveText(/^IQ \d{2,3}, погрешность ±\d+$/)
+  await expect(page.getByText(/Выше, чем у \d+% людей/)).toBeVisible()
+  await expect(page.locator('[data-track=pay_top]')).toHaveText('Открыть полный отчёт за 29 ₽')
+  await expect(page.locator('.offer-inline').getByText('7 дней за 29 ₽, затем 399 ₽ в месяц. Отмена в один клик.')).toBeVisible()
+  await expect(page.locator('.sm-locked')).toBeVisible() // звёздная карта под замком
+  await expect(page.locator('.sm-label:not(.sm-off)')).toHaveCount(1) // открыт один навык — самый сильный
+  await expect(page.locator('.perk')).toHaveCount(6)
+  await expect(page.locator('.review, .person, .dyn')).toHaveCount(0)
+  expect(resultCalls).toEqual([])
+  await shot(page, 'locked')
   await expectNoHorizontalScroll(page)
   await expectTouchTargets(page)
 
-  // Поле почты: шрифт ≥ 16 px, а при фокусе закреплённая кнопка его не перекрывает (узкий экран с клавиатурой).
+  // Закреплённая кнопка (телефон): появляется после первой кнопки и прячется у нижнего предложения.
+  const bar = page.locator('.paybar')
+  await expect(bar).not.toHaveClass(/shown/)
+  if (isMobile) {
+    // Чуть ниже первой кнопки: она ушла под шапку, нижнее предложение ещё далеко.
+    await page.evaluate(() => scrollBy(0, document.querySelector('.offer-inline')!.getBoundingClientRect().bottom + 20))
+    await expect(bar).toHaveClass(/shown/)
+    await expect(bar.getByRole('button')).toHaveText('Открыть полный отчёт за 29 ₽')
+    await expect(bar).toContainText('399 ₽/мес')
+  } else {
+    await expect(bar).toBeHidden()
+  }
+
+  // Поле почты: шрифт ≥ 16 px, у конца страницы закреплённая кнопка его не перекрывает.
   await expectInputFontSize(page, '#lead-email')
   await page.locator('#lead-email').focus()
-  const covered = await page.evaluate(() => {
-    const input = document.querySelector('#lead-email')!.getBoundingClientRect()
-    const cta = document.querySelector('.sticky-cta')!
-    const bar = cta.getBoundingClientRect()
-    return getComputedStyle(cta).position === 'sticky' && input.bottom > bar.top && input.top < bar.bottom
-  })
-  expect(covered).toBe(false)
+  await expect(bar).not.toHaveClass(/shown/)
 
   // Почта без оплаты: результат закрепляется за человеком.
   await page.getByRole('button', { name: 'Сохранить' }).click()
@@ -104,8 +127,9 @@ test('воронка: тест → paywall → оплата → результа
   await page.getByRole('button', { name: 'Сохранить' }).click()
   await expect(page.getByText('Результат сохранён за lead@example.com')).toBeVisible()
 
-  // Оформление: проверка почты и имитация оплаты.
-  await page.getByRole('button', { name: /Открыть результат/ }).click()
+  // Оформление: из звёздной карты, проверка почты и имитация оплаты.
+  await page.locator('.sm-cta').click()
+  await expect(page).toHaveURL(/\/checkout$/)
   await expect(page.getByRole('heading', { name: 'Оформление подписки' })).toBeVisible()
   await expect(page.getByText('Демо-режим.', { exact: true })).toBeVisible()
   await expect(page.getByText(/Следующее списание — .+/)).toBeVisible()
@@ -119,30 +143,58 @@ test('воронка: тест → paywall → оплата → результа
   await page.getByRole('button', { name: /Оплатить/ }).click()
   await expect(page.getByRole('heading', { name: 'Оплата прошла' })).toBeVisible()
 
-  // Результат открыт и остаётся открытым после перезагрузки.
-  await expect(page.locator('.iq')).toBeVisible({ timeout: 10_000 })
+  // Полный отчёт открыт и остаётся открытым после перезагрузки.
+  await expect(page.locator('.review')).toBeVisible({ timeout: 10_000 })
   await page.reload()
-  await expect(page.locator('.iq')).toContainText(/\d{2,3}±\d/)
-  await expect(page.getByText('Выше, чем у')).toBeVisible()
+  await expect(page.locator('.iqcard-sr')).toHaveText(/^IQ \d{2,3}, погрешность ±\d+$/)
+  await expect(page.locator('.sm-card')).toBeVisible()
+  await expect(page.locator('.sm-locked, .paybar, .perk')).toHaveCount(0)
+  await expect(page.locator('.sm-label.sm-off')).toHaveCount(0) // все четыре навыка открыты
+  await expect(page.locator('.skill-list li')).toHaveCount(4)
+  await expect(page.getByText('рядом с оценками:')).toBeVisible()
+  await expect(page.locator('.person')).toHaveCount(3)
+  await expect(page.locator('.person-iq').first()).toHaveText(/^IQ ≈ \d+$/)
+  await expect(page.getByText('Это популярные ретроспективные оценки, а не результаты измерений.')).toBeVisible()
+  await expect(page.locator('.dyn')).toHaveCount(0) // одна попытка — графика ещё нет
   await shot(page, 'result')
   await expectNoHorizontalScroll(page)
   await expectTouchTargets(page)
   await page.getByText('Вопрос 1', { exact: true }).click()
   await expect(page.locator('.review details[open] .answer.ok')).toBeVisible()
-  await expect(page.locator('.history li')).toHaveCount(1)
   await expect(page.getByText('Пробный период', { exact: true })).toBeVisible()
+
+  // «Поделиться»: ссылка с сервера, без системного меню — копирование и уведомление.
+  const shared = page.waitForResponse((r) => /\/api\/sessions\/[^/]+\/share$/.test(r.url()) && r.request().method() === 'POST')
+  await page.getByRole('button', { name: 'Поделиться результатом' }).click()
+  expect((await shared).status()).toBe(200)
+  await expect(page.getByRole('status').filter({ hasText: 'Ссылка скопирована' })).toBeVisible()
+  const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied)
+  expect(copied).toMatch(/^http:\/\/[^/]+\/s\/[\w-]{16}$/)
+  const image = await page.request.get(new URL(copied).pathname.replace('/s/', '/api/share/') + '.png')
+  expect(image.headers()['content-type']).toBe('image/png')
+
+  // Сертификат: имя попадает в ссылку, PDF отдаётся.
+  await page.getByLabel(/Имя на сертификате/).fill('Анна Иванова')
+  const href = await page.getByRole('link', { name: 'Скачать сертификат' }).getAttribute('href')
+  expect(href).toMatch(/\/certificate\?name=%D0%90/)
+  const pdf = await page.request.get(href!)
+  expect(pdf.status()).toBe(200)
+  expect(pdf.headers()['content-type']).toBe('application/pdf')
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe('%PDF-')
 
   // Отмена подписки в один клик, доступ сохраняется.
   await page.getByRole('button', { name: 'Отменить подписку' }).click()
   await page.getByRole('button', { name: 'Да, отменить' }).click()
   await expect(page.getByText('Отменена')).toBeVisible()
-  await expect(page.locator('.iq')).toBeVisible()
+  await expect(page.locator('.review')).toBeVisible()
 
-  // Повторное прохождение: задания новые, paywall больше не появляется, попытка попадает в историю.
-  await page.getByRole('button', { name: 'Пройти ещё раз с новыми заданиями' }).click()
+  // Повторное прохождение: задания новые, предложение больше не появляется, попытка попадает на график.
+  await page.getByRole('button', { name: 'Пройти ещё раз' }).click()
   await answerFrom(page, 1)
-  await expect(page.locator('.iq')).toBeVisible({ timeout: 15_000 })
-  await expect(page.locator('.history li')).toHaveCount(2)
+  await expect(page.locator('.review')).toBeVisible({ timeout: 15_000 })
+  await expect(page.locator('.perk')).toHaveCount(0)
+  await expect(page.locator('.dyn-pt')).toHaveCount(2)
+  await expect(page.locator('.dyn-pt.current')).toHaveCount(1)
   await shot(page, 'result-second-attempt')
   expect(bad).toEqual([])
 })
@@ -153,12 +205,14 @@ test('отклонённый платёж показывает ошибку и �
     route.fulfill({ status: 402, contentType: 'application/json', body: JSON.stringify({ detail: 'Платёж не прошёл. Попробуйте ещё раз.' }) }))
   await startTest(page)
   await answerFrom(page, 1)
-  await expect(page.getByRole('heading', { name: 'Ваш отчёт готов' })).toBeVisible({ timeout: 15_000 })
-  await page.getByRole('button', { name: /Открыть результат/ }).click()
+  await expect(page.locator('.iqcard')).toBeVisible({ timeout: 15_000 })
+  await page.locator('[data-track=pay_top]').click()
   await page.locator('#email').fill('buyer@example.com')
   await page.getByRole('button', { name: /Оплатить/ }).click()
   await expect(page.getByRole('alert')).toHaveText('Платёж не прошёл. Попробуйте ещё раз.')
-  await expect(page.locator('.iq')).toHaveCount(0)
+  await expect(page.locator('.review')).toHaveCount(0)
+  await page.getByRole('button', { name: '← Назад' }).click()
+  await expect(page.locator('.sm-locked')).toBeVisible() // доступ не открылся
 })
 
 test('второй пробный по той же почте: новая цена показана и списывается только после подтверждения', async ({ page, browser }) => {
@@ -166,8 +220,8 @@ test('второй пробный по той же почте: новая цен
   const payTrial = async (p: Page) => {
     await startTest(p)
     await answerFrom(p, 1)
-    await expect(p.getByRole('heading', { name: 'Ваш отчёт готов' })).toBeVisible({ timeout: 15_000 })
-    await p.getByRole('button', { name: /Открыть результат — 29 ₽/ }).click()
+    await expect(p.locator('[data-track=pay_top]')).toHaveText('Открыть полный отчёт за 29 ₽', { timeout: 15_000 })
+    await p.locator('[data-track=pay_top]').click()
     await p.locator('#email').fill(email)
     await p.getByRole('button', { name: 'Оплатить 29 ₽' }).click()
   }
@@ -179,11 +233,11 @@ test('второй пробный по той же почте: новая цен
   const second = await other.newPage()
   await payTrial(second)
   await expect(second.getByRole('alert')).toHaveText('Цена изменилась: 399 ₽. Нажмите «Оплатить» ещё раз, чтобы подтвердить.')
-  await expect(second.locator('.iq')).toHaveCount(0)
+  await expect(second.locator('.review')).toHaveCount(0)
   await expect(second.getByRole('button', { name: 'Оплатить 399 ₽' })).toBeVisible()
   await second.getByRole('button', { name: 'Оплатить 399 ₽' }).click()
   await expect(second.getByRole('heading', { name: 'Оплата прошла' })).toBeVisible()
-  await expect(second.locator('.iq')).toBeVisible({ timeout: 10_000 })
+  await expect(second.locator('.review')).toBeVisible({ timeout: 10_000 })
   await expect(second.getByText('Пробный период', { exact: true })).toHaveCount(0)
   await other.close()
 })
@@ -203,7 +257,7 @@ test('неизвестная ссылка ведёт на понятный эк�
   await expect(page).toHaveURL(/\/$/)
 })
 
-test('оплаченную ссылку нельзя открыть в обход paywall', async ({ page }) => {
+test('платную часть нельзя получить в обход оплаты', async ({ page }) => {
   await startTest(page)
   const id = page.url().split('/t/')[1]
   // page.request — с cookie профиля этого браузера.
@@ -211,6 +265,17 @@ test('оплаченную ссылку нельзя открыть в обхо�
   const state = await (await page.request.get(`/api/sessions/${id}`)).json()
   expect(JSON.stringify(state)).not.toContain('"correct"') // ответы не уходят в браузер
   expect(state).not.toHaveProperty('profile_id') // профиль только в HttpOnly-cookie
+
+  // Завершённый тест без подписки: бесплатен только preview; отчёт, ссылка и сертификат — 402.
+  await answerFrom(page, 1)
+  await expect(page.locator('.iqcard')).toBeVisible({ timeout: 15_000 })
+  const done = await (await page.request.get(`/api/sessions/${id}`)).json()
+  expect(done.preview).toMatchObject({ iq: expect.any(Number), teaser: { correct: expect.any(Number) } })
+  expect(done.preview).not.toHaveProperty('breakdown')
+  expect((await page.request.get(`/api/sessions/${id}/result`)).status()).toBe(402)
+  expect((await page.request.get(`/api/sessions/${id}/certificate`)).status()).toBe(402)
+  const origin = new URL(page.url()).origin
+  expect((await page.request.post(`/api/sessions/${id}/share`, { headers: { Origin: origin } })).status()).toBe(402)
 })
 
 test('профиль — в HttpOnly-cookie; чужая ссылка в другом браузере не открывается', async ({ page, browser, request }) => {
