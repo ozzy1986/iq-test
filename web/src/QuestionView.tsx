@@ -1,6 +1,6 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react'
 import type { Question } from './api'
-import { Matrix, OptionBody } from './Figure'
+import { Matrix, OptionBody, sizesVary } from './Figure'
 
 const LETTERS = 'ABCDEF'
 const KEYS = ['123456', 'abcdef', 'фисвуа'] // цифры и буквы A–F в обеих раскладках
@@ -18,19 +18,20 @@ type Props = {
 /** Задание: категория, формулировка, ряд или матрица и варианты. Одна разметка на главной и в тесте. */
 export function QuestionView({ q, chosen, busy, onChoose, level, headingRef }: Props) {
   const visual = !!q.options[0]?.fig
+  const vary = sizesVary([...(q.figure?.cells ?? []), ...q.options.map((o) => o.fig)])
   const H = level === 1 ? 'h1' : 'h2'
   return (
     <div className="question">
       <p className="chip chip-accent">{q.category}</p>
       <H className="prompt" ref={headingRef} tabIndex={-1}>{q.prompt}</H>
       {q.series && <p className="series">{q.series}</p>}
-      {q.figure && <Matrix figure={q.figure} />}
+      {q.figure && <Matrix figure={q.figure} vary={vary} />}
       <div className={visual ? 'options options-visual' : 'options'} role="group" aria-label="Варианты ответа">
         {q.options.map((option, i) => (
           <button key={i} data-track="answer" className={'option' + (chosen === i ? ' selected' : '')} onClick={() => onChoose(i)}
             aria-pressed={chosen === i} aria-label={option.fig ? `Вариант ${LETTERS[i]}` : undefined} disabled={busy}>
             <i aria-hidden="true">{LETTERS[i]}</i>
-            <OptionBody option={option} />
+            <OptionBody option={option} vary={vary} />
           </button>
         ))}
       </div>

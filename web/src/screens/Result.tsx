@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react'
 import { screen } from '../analytics'
 import { api, clock, date, price, type Result, type SessionState } from '../api'
 import type { Nav } from '../App'
-import { Matrix, OptionBody } from '../Figure'
+import { Matrix, OptionBody, sizesVary } from '../Figure'
 import IqCard from '../result/IqCard'
 import Locked from '../result/Locked'
 import { Certificate, Dynamics, Figures, ShareButton } from '../result/Extras'
@@ -120,10 +120,10 @@ function Full({ state, onState, retake, retaking }: Props) {
               </summary>
               <p>{r.prompt}</p>
               {r.series && <p className="series sm">{r.series}</p>}
-              {r.figure && <Matrix figure={r.figure} small />}
+              {r.figure && <Matrix figure={r.figure} small vary={sizesVary([...r.figure.cells, r.your?.fig, r.right.fig])} />}
               <div className="answers">
-                {!r.is_correct && r.your && <div className="answer bad"><span>Ваш ответ</span><OptionBody option={r.your} /></div>}
-                <div className="answer ok"><span>Верный ответ</span><OptionBody option={r.right} /></div>
+                {!r.is_correct && r.your && <div className="answer bad"><span>Ваш ответ</span><OptionBody option={r.your} vary={sizesVary([...(r.figure?.cells ?? []), r.your.fig, r.right.fig])} /></div>}
+                <div className="answer ok"><span>Верный ответ</span><OptionBody option={r.right} vary={sizesVary([...(r.figure?.cells ?? []), r.your?.fig, r.right.fig])} /></div>
               </div>
               <p className="muted">{r.explain}</p>
             </details>

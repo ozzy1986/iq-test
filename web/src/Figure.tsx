@@ -8,6 +8,22 @@ const LAYOUT: Record<number, { r: number; at: [number, number][] }> = {
   4: { r: 9, at: [[18, 18], [42, 18], [18, 42], [42, 42]] },
 }
 
+/**
+ * Размер — самое трудноразличимое свойство на телефоне. Если в задании фигуры разного размера,
+ * разница рисуется заметнее: маленькая как есть, средняя чуть больше, большая — намного больше.
+ * Размер меняется только у одиночных фигур (вместе с количеством не меняется), поэтому место есть.
+ */
+const CONTRAST: Record<string, number> = { '0.5': 0.5, '0.75': 0.9, '1': 1.6 }
+
+/** Есть ли в задании фигуры разного размера (по клеткам и вариантам ответа). */
+export const sizesVary = (figs: (Fig | null | undefined)[]) =>
+  new Set(figs.flatMap((f) => (f ? [f.size ?? 1] : []))).size > 1
+
+function scale(fig: Fig, vary: boolean): number {
+  const size = fig.size ?? 1
+  return vary && fig.count === 1 ? CONTRAST[String(size)] ?? size : size
+}
+
 function Shape({ fig, cx, cy, r }: { fig: Fig; cx: number; cy: number; r: number }) {
   const paint = {
     fill: fig.fill === 'none' ? 'none' : 'currentColor',
@@ -39,7 +55,7 @@ function Shape({ fig, cx, cy, r }: { fig: Fig; cx: number; cy: number; r: number
   }
 }
 
-export function FigCell({ fig }: { fig: Fig | null }) {
+export function FigCell({ fig, vary = false }: { fig: Fig | null; vary?: boolean }) {
   if (!fig)
     return (
       <svg viewBox="0 0 60 60" className="fig fig-missing" aria-label="пропущенная фигура">
@@ -50,22 +66,22 @@ export function FigCell({ fig }: { fig: Fig | null }) {
   return (
     <svg viewBox="0 0 60 60" className="fig" aria-hidden="true">
       {at.map(([cx, cy], i) => (
-        <Shape key={i} fig={fig} cx={cx} cy={cy} r={r * (fig.size ?? 1)} />
+        <Shape key={i} fig={fig} cx={cx} cy={cy} r={r * scale(fig, vary)} />
       ))}
     </svg>
   )
 }
 
-export function OptionBody({ option }: { option: Option }) {
-  return option.fig ? <FigCell fig={option.fig} /> : <span>{option.text}</span>
+export function OptionBody({ option, vary }: { option: Option; vary?: boolean }) {
+  return option.fig ? <FigCell fig={option.fig} vary={vary} /> : <span>{option.text}</span>
 }
 
 /** Матрица или ряд фигур с пропуском — в вопросе и в разборе ответов. */
-export function Matrix({ figure, small }: { figure: NonNullable<Question['figure']>; small?: boolean }) {
+export function Matrix({ figure, small, vary }: { figure: NonNullable<Question['figure']>; small?: boolean; vary?: boolean }) {
   return (
     <div className={small ? 'matrix matrix-sm' : 'matrix'} role="img" aria-label="Фигуры с пропуском"
       style={{ gridTemplateColumns: `repeat(${figure.cols}, 1fr)`, '--cols': figure.cols } as CSSProperties}>
-      {figure.cells.map((cell, i) => <FigCell key={i} fig={cell} />)}
+      {figure.cells.map((cell, i) => <FigCell key={i} fig={cell} vary={vary} />)}
     </div>
   )
 }

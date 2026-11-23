@@ -127,8 +127,13 @@ final class GeneratorTest extends TestCase
             }
         }
         self::assertSame(Categories::TOTAL, $total);
-        self::assertGreaterThanOrEqual(6, $perLevel[5], 'сложных (5) должно быть не меньше 6');
-        self::assertGreaterThanOrEqual(6, $perLevel[4], 'заданий сложности 4 должно быть не меньше 6');
+        self::assertGreaterThanOrEqual(7, $perLevel[5], 'самых сложных (5) должно быть не меньше 7');
+        // Общий уровень — как у прежней схемы (сумма сложностей 86): больше пятёрок, зато легче середина.
+        $sum = 0;
+        foreach ($perLevel as $level => $count) {
+            $sum += $level * $count;
+        }
+        self::assertSame(86, $sum, 'средняя сложность теста — как раньше');
         self::assertGreaterThanOrEqual(4, $perLevel[1], 'разминка из лёгких заданий остаётся');
         for ($seed = 1; $seed <= 200; $seed++) {
             $got = array_count_values(array_column(Generator::build($seed), 'difficulty'));
