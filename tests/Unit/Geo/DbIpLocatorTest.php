@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace Iq\Tests\Unit\Geo;
 
+use Iq\Analytics\Geo;
 use Iq\Geo\DbIpLocator;
-use Iq\Geo\GeoPoint;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -56,7 +56,7 @@ final class DbIpLocatorTest extends TestCase
     #[DataProvider('hits')]
     public function testHits(string $ip, ?string $country, ?string $city): void
     {
-        self::assertEquals(new GeoPoint($country, $city), self::geo()->locate($ip));
+        self::assertEquals(new Geo($country, $city), self::geo()->locate($ip));
     }
 
     /** @return iterable<string, array{string}> */

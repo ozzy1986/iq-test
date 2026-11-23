@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 use Iq\Analytics\Collector;
 use Iq\Analytics\GeoLocator;
-use Iq\Analytics\NullGeoLocator;
 use Iq\Analytics\QuestionTimings;
 use Iq\Analytics\VisitorCookie;
 use Iq\Api\CollectController;
 use Iq\Container;
 use Iq\Experiments\Assigner;
 use Iq\Experiments\Registry;
+use Iq\Geo\DbIpLocator;
 use Iq\Http\SecurityHeaders;
 use Iq\Infra\Clock;
 use Iq\Infra\Config;
@@ -21,8 +21,8 @@ use Iq\Page\PageController;
 return static function (Container $c): void {
     // Secure и префикс __Host- — по тому же правилу, что у cookie профиля: сайт работает по https.
     $c->set(VisitorCookie::class, static fn (Container $c) => new VisitorCookie(str_starts_with($c->get(Config::class)->origin, 'https://')));
-    // База городов — задача 4.4; до неё место визита неизвестно.
-    $c->set(GeoLocator::class, static fn () => new NullGeoLocator());
+    // База городов DB-IP Lite в app/data/geo (собирается tools/geo/build.php). Нет файлов — место неизвестно, без ошибок.
+    $c->set(GeoLocator::class, static fn (Container $c) => new DbIpLocator($c->get(Config::class)->path('app/data/geo')));
     $c->set(Collector::class, static fn (Container $c) => new Collector(
         $c->get(Database::class),
         $c->get(Clock::class),

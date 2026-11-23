@@ -4,12 +4,15 @@ declare(strict_types=1);
 
 namespace Iq\Geo;
 
+use Iq\Analytics\Geo;
+use Iq\Analytics\GeoLocator;
+
 /**
  * Поиск страны и города по IP в бинарной базе, собранной из DB-IP «City Lite» (см. GeoFormat).
  * Двоичный поиск через fseek/fread: файлы в память целиком не грузятся, открываются лениво и один раз.
  * Любая проблема с данными (нет файла, битый заголовок) даёт null: на пути запроса исключений быть не должно.
  */
-final class DbIpLocator
+final class DbIpLocator implements GeoLocator
 {
     /** @var array{h: resource, count: int}|false|null null — ещё не открывали, false — недоступен */
     private array|false|null $v4 = null;
@@ -31,7 +34,7 @@ final class DbIpLocator
         }
     }
 
-    public function locate(string $ip): ?GeoPoint
+    public function locate(string $ip): ?Geo
     {
         if (filter_var($ip, FILTER_VALIDATE_IP) === false) {
             return null;
@@ -104,7 +107,7 @@ final class DbIpLocator
         return $u !== false && is_int($u[1]) ? $u[1] : null;
     }
 
-    private function point(int $index): ?GeoPoint
+    private function point(int $index): ?Geo
     {
         $f = $this->file($this->loc, GeoFormat::FILE_LOC, GeoFormat::KIND_LOC);
         if ($f === false || $index >= $f['count']) {
@@ -138,7 +141,7 @@ final class DbIpLocator
             return null;
         }
 
-        return new GeoPoint($country, $city);
+        return new Geo($country, $city);
     }
 
     /**
