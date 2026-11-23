@@ -1,111 +1,176 @@
-/* Звёздная карта навыков. Тёмное «ночное небо» на базе акцентного синего: на шалфейном фоне сайта это одна
-   контрастная карточка, ради которой экран и смотрят. Анимации — только stroke-dashoffset, opacity и transform
-   по CSS-задержкам (--d): ни одного кадра JS, раскладка не пересчитывается. */
+/* Звёздная карта навыков: тёмная «ночная» карточка, ради которой экран и смотрят. Анимируются только opacity,
+   transform и stroke-dashoffset по CSS-задержкам (--d); JS лишь считает цифры (textContent, без рендеров React).
+   До появления на экране анимации стоят на нулевом кадре (paused + fill both) — класс .sm-go их запускает. */
 .sm-card {
-  --sm-sky: #0f1f3a;
-  --sm-ink: #eef2fb;
-  --sm-muted: rgba(214, 224, 245, 0.72);
-  --sm-line: #ffd970;
+  --sm-bg: #0b1024;
+  --sm-ink: #f3f5ff;
+  --sm-muted: rgba(210, 218, 245, 0.66);
   position: relative;
-  padding: 12px 10px 14px;
+  padding: 10px 6px 18px;
   border-radius: var(--radius, 16px);
   background:
-    radial-gradient(120% 90% at 50% 42%, #24457a 0%, #17305a 45%, var(--sm-sky) 100%);
+    radial-gradient(90% 60% at 50% 34%, #161f45 0%, rgba(22, 31, 69, 0) 70%),
+    var(--sm-bg);
   color: var(--sm-ink);
   overflow: hidden;
   /* Корень для backdrop-filter: иначе вуаль размывает и светлый фон страницы за краем карточки. */
   clip-path: inset(0 round var(--radius, 16px));
   isolation: isolate;
 }
-.sm-stage { position: relative; width: 100%; max-width: 440px; margin: 0 auto; }
-.sm { position: relative; width: 100%; aspect-ratio: 360 / 320; }
+
+.sm-card:not(.sm-go) * { animation-play-state: paused !important; }
+
+.sm-stage { position: relative; width: 100%; max-width: 520px; margin: 0 auto; container-type: inline-size; }
+.sm { position: relative; width: 100%; aspect-ratio: 1; }
 .sm-svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 
-.sm-bg circle { fill: #dfe8ff; }
-.sm-bg { animation: sm-fade 600ms ease-out both; }
-.sm-ring { fill: none; stroke: rgba(200, 215, 245, 0.16); stroke-width: 1; stroke-dasharray: 2 4; }
-.sm-center { fill: rgba(220, 230, 255, 0.6); }
+/* Фон: свечение «дышит», звёзды мерцают группами, по кругу ходит луч радара. */
+.sm-amb { animation: sm-breathe 6s ease-in-out infinite alternate; }
+.sm-tw circle { fill: #fff; fill-opacity: 0.6; }
+.sm-tw { animation: sm-twinkle var(--t) ease-in-out var(--d) infinite alternate; }
+.sm-sweep { opacity: 0.32; transform-box: view-box; transform-origin: 50% 50%; animation: sm-spin 14s linear infinite; }
+.sm-sweep line { stroke: #c4b5fd; stroke-opacity: 0.6; stroke-width: 0.8; }
+.sm-band { fill: #fff; fill-opacity: 0.045; }
+.sm-dash { fill: none; stroke: #fff; stroke-opacity: 0.07; stroke-dasharray: 2 6; }
+.sm-outer { fill: none; stroke: #fff; stroke-opacity: 0.13; }
+.sm-orbit { transform-box: view-box; transform-origin: 50% 50%; animation: sm-spin var(--t) linear infinite; }
+.sm-rev { animation-direction: reverse; }
+.sm-orbit > circle { fill: none; stroke-opacity: 0.26; stroke-width: 0.8; }
 
-.sm-ray {
-  stroke: rgba(200, 215, 245, 0.32); stroke-width: 1; stroke-linecap: round;
-  stroke-dasharray: 1; stroke-dashoffset: 0;
-  animation: sm-draw 350ms var(--ease, ease-out) var(--d, 0ms) both;
+.sm-axis {
+  stroke: #fff; stroke-opacity: 0.12; stroke-width: 1; stroke-linecap: round; stroke-dasharray: 1;
+  animation: sm-draw 450ms var(--ease, ease-out) var(--d) both;
 }
-.sm-seg {
-  stroke: var(--sm-line); stroke-width: 1.6; stroke-linecap: round;
-  stroke-dasharray: 1; stroke-dashoffset: 0;
-  animation: sm-draw var(--t, 220ms) linear var(--d, 0ms) both;
-}
-.sm-glow { stroke-width: 6; opacity: 0.18; }
-.sm-fill {
-  fill: rgba(255, 217, 112, 0.12); stroke: none;
-  animation: sm-fade 450ms ease-out var(--d, 0ms) both;
-}
-.sm-core { fill: #fffaf0; }
-.sm-star {
-  transform-box: fill-box; transform-origin: center;
-  animation: sm-pop 420ms cubic-bezier(0.3, 1.6, 0.5, 1) var(--d, 0ms) both;
-}
+.sm-arc { fill: none; stroke-opacity: 0.24; stroke-width: 1; stroke-linecap: round; animation: sm-fade 400ms ease-out 1400ms both; }
 
-/* Подписи — HTML поверх SVG: переносятся по словам и рисуются шрифтом сайта. */
+/* Лепесток: свечение, заливка и белый контур, который прорисовывается от открытого навыка по часовой стрелке. */
+.sm-halo { fill: none; stroke-width: 9; opacity: 0.5; animation: sm-fade 700ms ease-out var(--d) both, sm-breathe 4s ease-in-out 2s infinite alternate; }
+.sm-fill { fill-opacity: 0.36; animation: sm-fade 700ms ease-out var(--d) both; }
+.sm-line {
+  fill: none; stroke: #fff; stroke-opacity: 0.9; stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 1;
+  animation: sm-draw 1500ms cubic-bezier(0.45, 0.1, 0.35, 1) var(--d) both;
+}
+.sm-node, .sm-pop { transform-box: fill-box; transform-origin: center; animation: sm-pop 520ms cubic-bezier(0.34, 1.56, 0.64, 1) var(--d) both; }
+.sm-ping { fill: none; stroke-width: 1.2; transform-box: fill-box; transform-origin: center; animation: sm-ping 2.8s ease-out var(--d) infinite; }
+.sm-pulse {
+  stroke-width: 2.4; stroke-linecap: round; stroke-dasharray: 9 91; opacity: 0;
+  animation: sm-pulse 2.6s ease-in-out var(--d) infinite;
+}
+.sm-miss { fill: none; stroke: #fff; stroke-opacity: 0.55; stroke-width: 1; }
+
+/* Ядро: диск с IQ и дуга процентиля. */
+.sm-disk { fill: #121a3d; stroke: #fff; stroke-opacity: 0.14; stroke-width: 0.6; }
+.sm-track { fill: none; stroke: #fff; stroke-opacity: 0.1; stroke-width: 4; }
+.sm-prog { fill: none; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(139, 92, 246, 0.8)); }
+.sm-prog { animation: sm-prog 1800ms cubic-bezier(0.4, 0, 0.2, 1) var(--d) both; }
+.sm-core { animation-duration: 500ms; }
+.sm-iq {
+  position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+  display: flex; flex-direction: column; align-items: center; line-height: 1; pointer-events: none; z-index: 2;
+}
+.sm-iq b { font-size: clamp(24px, 9cqw, 40px); font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.sm-iq span { margin-top: 3px; font-size: clamp(8px, 2.6cqw, 11px); letter-spacing: 0.3em; padding-left: 0.3em; color: var(--sm-muted); }
+
+/* Подписи — HTML поверх SVG: шрифт сайта и перенос по словам. Сверху и снизу — по центру оси,
+   боковые — в углу над точками заданий (рядом с осью на 360 px им не хватает ширины). */
 .sm-label {
-  position: absolute; display: flex; flex-direction: column; align-items: center; gap: 1px;
-  text-align: center; overflow-wrap: break-word; line-height: 1.2; pointer-events: none;
-  animation: sm-fade 300ms ease-out var(--d, 0ms) both;
+  position: absolute; display: flex; flex-direction: column; gap: 2px; line-height: 1.15; pointer-events: none;
+  animation: sm-rise 450ms var(--ease, ease-out) var(--d) both;
 }
-.sm-top { transform: translate(-50%, -100%); flex-direction: column-reverse; }
+.sm-name {
+  font-size: clamp(9px, 2.9cqw, 12px); font-weight: 600; letter-spacing: 0.07em; text-transform: uppercase; text-wrap: balance;
+}
+.sm-val { color: var(--sm-ink); font-size: clamp(19px, 6.6cqw, 28px); font-weight: 600; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+.sm-top, .sm-bottom { align-items: center; text-align: center; width: 46%; }
+.sm-top { transform: translate(-50%, -100%); }
 .sm-bottom { transform: translate(-50%, 0); }
-.sm-right { transform: translate(0, -50%); align-items: flex-start; text-align: left; }
-.sm-left { transform: translate(-100%, -50%); align-items: flex-end; text-align: right; }
-.sm-val { font-size: 20px; font-weight: 600; letter-spacing: -0.02em; color: #fff3cc; font-variant-numeric: tabular-nums; }
-.sm-title { font-size: 12px; color: var(--sm-muted); text-wrap: balance; }
-.sm-off .sm-val { color: var(--sm-muted); font-weight: 500; }
-.sm-lock { width: 15px; height: 15px; display: block; fill: currentColor; stroke: currentColor; stroke-width: 1.6; }
+.sm-right, .sm-left { transform: translateY(-100%); max-width: 28%; }
+.sm-right { transform: translate(-100%, -100%); align-items: flex-end; text-align: right; }
+.sm-left { align-items: flex-start; text-align: left; }
+.sm-lock { width: 14px; height: 14px; display: block; fill: currentColor; stroke: currentColor; stroke-width: 1.6; }
 .sm-lock rect { stroke: none; }
-.sm-off .sm-lock { margin: 4px 0 2px; }
-.sm-dense .sm-val { font-size: 16px; }
-.sm-dense .sm-title { font-size: 11px; }
-/* Узкие подписи (сбоку и при 6+ лучах) переносим по слогам, а не посреди слова. */
-.sm-dense .sm-label, .sm-left, .sm-right { -webkit-hyphens: auto; hyphens: auto; }
+.sm-off .sm-lock { margin-top: 3px; }
 
-/* Закрытый режим: остальное небо под матовой вуалью. Размытие есть и в самом SVG (feGaussianBlur),
-   поэтому без backdrop-filter вуаль просто плотнее, а цифры всё равно не читаются. */
+/* Легенда и строки по навыкам. */
+.sm-legend {
+  display: flex; justify-content: center; align-items: center; gap: 6px; margin: 6px 0 12px;
+  font-size: 12px; color: var(--sm-muted);
+}
+.sm-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.sm-legend .sm-no { margin-left: 12px; }
+.sm-yes { background: #c4b5fd; box-shadow: 0 0 6px #a78bfa; }
+.sm-no { border: 1.2px solid rgba(255, 255, 255, 0.6); }
+.sm-rows { list-style: none; margin: 0 auto; padding: 0 8px; max-width: 520px; display: grid; gap: 12px; }
+.sm-row { display: grid; grid-template-columns: 1fr auto; gap: 6px 10px; align-items: center; font-size: 13px; }
+.sm-rn { color: var(--sm-ink); }
+.sm-row b { color: currentColor; font-weight: 600; font-variant-numeric: tabular-nums; }
+.sm-bar { grid-column: 1 / -1; position: relative; height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.08); }
+.sm-bar i { position: absolute; inset: 0 auto 0 0; border-radius: inherit; background: currentColor; box-shadow: 0 0 8px currentColor; }
+.sm-bar i::after {
+  content: ''; position: absolute; right: -4px; top: -3px; width: 10px; height: 10px; border-radius: 50%;
+  background: #fff; box-shadow: 0 0 0 2px currentColor;
+}
+.sm-sq { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; }
+.sm-sq i { width: 9px; height: 9px; border-radius: 2px; border: 1px solid currentColor; opacity: 0.45; }
+.sm-sq .sm-on { background: currentColor; opacity: 1; }
+.sm-bar i { animation: sm-grow 900ms var(--ease, ease-out) calc(var(--d) + 150ms) both; }
+
+/* Закрытый режим: всё, кроме открытого навыка и IQ, — под матовой вуалью. Размытие есть и в SVG
+   (feGaussianBlur), поэтому без backdrop-filter вуаль просто плотнее, а цифры всё равно не читаются. */
 .sm-veil {
   position: absolute; inset: 0; z-index: 1; border-radius: inherit;
-  background: rgba(15, 31, 58, 0.3);
-  -webkit-backdrop-filter: blur(5px) saturate(1.25);
-  backdrop-filter: blur(5px) saturate(1.25);
-  animation: sm-fade 500ms ease-out var(--d, 0ms) both;
+  background: rgba(11, 16, 36, 0.32);
+  -webkit-backdrop-filter: blur(4px) saturate(1.2);
+  backdrop-filter: blur(4px) saturate(1.2);
+  animation: sm-fade 600ms ease-out var(--d) both;
 }
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  .sm-veil { background: rgba(15, 31, 58, 0.62); }
+  .sm-veil { background: rgba(11, 16, 36, 0.62); }
 }
-.sm-locked .sm-label, .sm-front { z-index: 2; }
+.sm-locked .sm-front, .sm-locked .sm-label { z-index: 2; }
+.sm-locked .sm-legend, .sm-locked .sm-row:not(.sm-off) { position: relative; z-index: 2; }
+.sm-locked .sm-off.sm-row { filter: blur(2px); }
+.sm-off .sm-name { opacity: 0.85; }
 
 .sm-cta {
-  position: absolute; left: 50%; top: 61%; z-index: 2; transform: translate(-50%, -50%);
-  display: inline-flex; align-items: center; gap: 8px; max-width: calc(100% - 16px);
-  min-height: 48px; padding: 10px 20px; border: 0; border-radius: var(--radius-pill, 999px);
-  background: #fffaf0; color: var(--accent, #24457a);
-  font: inherit; font-size: 15px; font-weight: 500; line-height: 1.2; white-space: nowrap; cursor: pointer;
-  box-shadow: 0 0 0 6px rgba(255, 236, 190, 0.16), 0 10px 28px rgba(5, 12, 28, 0.45);
-  animation: sm-cta 420ms var(--ease, ease-out) var(--d, 0ms) both;
-  transition: box-shadow 0.15s ease, background 0.15s ease;
+  position: relative; z-index: 2; display: flex; align-items: center; justify-content: center; gap: 8px;
+  margin: 18px auto 0; max-width: calc(100% - 16px); min-height: 48px; padding: 10px 22px;
+  border: 0; border-radius: var(--radius-pill, 999px);
+  background: linear-gradient(90deg, #a78bfa, #60a5fa); color: #0b1024;
+  font: inherit; font-size: 15px; font-weight: 600; line-height: 1.2; white-space: nowrap; cursor: pointer;
+  box-shadow: 0 0 0 6px rgba(167, 139, 250, 0.16), 0 10px 28px rgba(0, 0, 0, 0.45);
+  animation: sm-rise 450ms var(--ease, ease-out) var(--d) both;
+  transition: box-shadow 0.15s ease, filter 0.15s ease;
 }
 .sm-cta .sm-lock { width: 16px; height: 16px; flex: none; }
-.sm-cta:focus-visible { outline: 3px solid #ffd970; outline-offset: 3px; }
-.sm-cta:active { background: #fff1cc; }
+.sm-cta:focus-visible { outline: 3px solid #c4b5fd; outline-offset: 3px; }
+.sm-cta:active { filter: brightness(0.95); }
 @media (hover: hover) {
-  .sm-cta:hover { box-shadow: 0 0 0 8px rgba(255, 217, 112, 0.22), 0 10px 28px rgba(5, 12, 28, 0.5); }
+  .sm-cta:hover { box-shadow: 0 0 0 8px rgba(167, 139, 250, 0.26), 0 10px 28px rgba(0, 0, 0, 0.5); }
 }
+
+.sm-fade { animation: sm-fade 500ms ease-out var(--d, 0ms) both; }
 
 @keyframes sm-draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 @keyframes sm-fade { from { opacity: 0; } }
-@keyframes sm-pop { from { opacity: 0; transform: scale(0.2); } }
-@keyframes sm-cta { from { opacity: 0; transform: translate(-50%, calc(-50% + 8px)); } }
+@keyframes sm-rise { from { opacity: 0; translate: 0 6px; } }
+@keyframes sm-pop { 0% { opacity: 0; transform: scale(0); } 100% { opacity: 1; transform: scale(1); } }
+@keyframes sm-grow { from { width: 0; } }
+@keyframes sm-prog { from { stroke-dasharray: 0 100; } }
+@keyframes sm-breathe { from { opacity: 0.55; } to { opacity: 1; } }
+@keyframes sm-twinkle { from { opacity: 0.2; } to { opacity: 1; } }
+@keyframes sm-spin { to { transform: rotate(360deg); } }
+@keyframes sm-ping { 0% { opacity: 0.7; transform: scale(0.6); } 100% { opacity: 0; transform: scale(2.4); } }
+@keyframes sm-pulse {
+  0% { opacity: 0; stroke-dashoffset: 100; }
+  15%, 70% { opacity: 1; }
+  100% { opacity: 0; stroke-dashoffset: 0; }
+}
 
-/* Без анимации — сразу итоговая картинка (класс ставит motion.ts, медиазапрос — страховка до гидратации). */
-.sm-still *, .sm-still *::before { animation: none !important; }
+/* Без движения — сразу итоговая картинка (класс ставится из motion.ts, медиазапрос — страховка до гидратации). */
+.sm-still *, .sm-still *::after { animation: none !important; }
+.sm-still .sm-sweep, .sm-still .sm-pulse, .sm-still .sm-ping { display: none; }
 @media (prefers-reduced-motion: reduce) {
-  .sm-card *, .sm-card *::before { animation: none !important; }
+  .sm-card *, .sm-card *::after { animation: none !important; }
+  .sm-sweep, .sm-pulse, .sm-ping { display: none; }
 }
