@@ -153,7 +153,7 @@ test('воронка: тест → бесплатный IQ → оплата → 
   await expect(page.locator('.sm-card')).toBeVisible()
   await expect(page.locator('.sm-locked, .paybar, .perk')).toHaveCount(0)
   await expect(page.locator('.sm-label.sm-off')).toHaveCount(0) // все четыре навыка открыты
-  await expect(page.locator('.skill-list li')).toHaveCount(4)
+  await expect(page.locator('.sm-row')).toHaveCount(4)
   // Личности — только с оценкой не дальше 15 пунктов; нет таких — раздела нет совсем.
   const figures = await (await page.request.get(page.url().replace(/^(https?:\/\/[^/]+)\/t\//, '$1/api/sessions/') + '/result')).json()
   await expect(page.locator('.person')).toHaveCount(figures.figures.length)

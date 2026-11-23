@@ -74,9 +74,6 @@ function Full({ state, onState, retake, retaking }: Props) {
         <StarMap iq={result.iq} percentile={result.percentile}
           skills={result.breakdown.map((b) => ({ key: b.key, title: b.title, value: b.total ? b.correct / b.total : 0,
             dots: result.review.filter((r) => r.category === b.title).map((r) => r.is_correct) }))} />
-        <ul className="skill-list">
-          {result.breakdown.map((b) => <li key={b.key}><span>{b.title}</span><b>{b.correct} из {b.total}</b></li>)}
-        </ul>
       </section>
 
       <section>

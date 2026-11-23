@@ -55,13 +55,6 @@
 .method summary { min-height: 52px; }
 .method p { font-size: 14px; color: var(--text-muted); }
 
-.skill-list { display: flex; flex-direction: column; padding: 2px 16px; background: var(--bg-elev);
-  border: 1px solid var(--border); border-radius: var(--radius); }
-.skill-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 11px 0;
-  border-bottom: 1px solid var(--border); font-size: 15px; }
-.skill-list li:last-child { border-bottom: 0; }
-.skill-list b { font-weight: 500; white-space: nowrap; font-variant-numeric: tabular-nums; }
-
 .insights { display: flex; flex-direction: column; gap: 10px; }
 .insights li { padding: 14px 16px 14px 44px; position: relative; background: var(--bg-elev); border: 1px solid var(--border);
   border-radius: var(--radius); }
