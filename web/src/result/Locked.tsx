@@ -63,10 +63,12 @@ export default function Locked({ state, onState, nav }: Props) {
     api.track('paywall_view', state.id)
   }, [state.id])
 
-  const skills: Skill[] = [
-    { key: teaser.key, title: teaser.title, value: teaser.total ? teaser.correct / teaser.total : 0 },
-    ...preview.categories.filter((t) => t !== teaser.title).map((title) => ({ key: title, title, value: null })),
-  ]
+  // Порядок категорий — как в контракте (оси карты те же, что в полном отчёте); открыта только самая сильная.
+  const skills: Skill[] = preview.categories.map((title) =>
+    title === teaser.title
+      ? { key: teaser.key, title, value: teaser.total ? teaser.correct / teaser.total : 0,
+          dots: Array.from({ length: teaser.total }, (_, i) => i < teaser.correct) }
+      : { key: title, title, value: null })
 
   const perks = [
     [`Разбор всех ${preview.total} заданий`, 'Верные ответы и объяснения к каждому'],
@@ -122,7 +124,7 @@ export default function Locked({ state, onState, nav }: Props) {
       <section>
         <h2>Профиль по навыкам</h2>
         <p className="muted section-lead">Ваш лучший навык — «{teaser.title}»: {teaser.correct} из {teaser.total}. Ещё {skills.length - 1} — в полном отчёте.</p>
-        <StarMap skills={skills} locked onUnlock={go} track="pay_map" />
+        <StarMap skills={skills} iq={preview.iq} percentile={preview.percentile} locked onUnlock={go} track="pay_map" />
       </section>
 
       <section>
