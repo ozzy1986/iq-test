@@ -13,6 +13,8 @@ use Iq\Http\Response;
 use Iq\Http\SecurityHeaders;
 use Iq\Infra\Logger;
 use Iq\Infra\Uuid;
+use Iq\Scoring\Scorer;
+use Iq\Share\ShareRepository;
 use Iq\Test\Categories;
 use Iq\Test\FirstQuestionToken;
 use Iq\Test\Generator;
@@ -23,13 +25,15 @@ use Iq\Test\Rng;
  * с заголовками безопасности, cookie посетителя (если её нет) и тремя вставками в <head>:
  *  1. мета-теги страницы (PageMeta: title, description, Open Graph, robots);
  *  2. варианты A/B в одном meta-теге: inline-скрипты запрещены CSP, meta — нет;
- *  3. на главной — первое задание теста блоком данных <script type="application/json" id="iq-first">: браузер его
+ *  3. на /s/{share_id} — блок iq-share с результатом (docs/api.md); неизвестный id — статус 404 без блока;
+ *     на главной — первое задание теста блоком данных <script type="application/json" id="iq-first">: браузер его
  *     не исполняет (CSP script-src к нему не относится), фронтенд читает textContent. Так первый экран показывает
  *     задание без запроса к API, а прохождение создаётся только в момент первого ответа.
  */
 final readonly class PageController
 {
     public const string FIRST_ID = 'iq-first';
+    public const string SHARE_ID = 'iq-share';
 
     public function __construct(
         private string $templatePath,
@@ -39,6 +43,7 @@ final readonly class PageController
         private Logger $logger,
         private PageMeta $meta,
         private FirstQuestionToken $firstToken,
+        private ?ShareRepository $shares = null,
     ) {
     }
 
@@ -48,7 +53,9 @@ final readonly class PageController
         if ($template === false) {
             return $this->headers->page(new Response(503, 'Сайт обновляется. Обновите страницу через минуту.', ['Content-Type' => 'text/plain; charset=utf-8']));
         }
-        $template = $this->meta->inject($template, $request->path);
+        $sharedId = self::sharedId($request->path);
+        $shared = $sharedId !== null && $this->shares !== null ? $this->shares->find($sharedId) : null;
+        $template = $this->meta->inject($template, $request->path, $shared);
 
         if (self::isAdminPath($request->path)) {
             // Админка — не посетитель: ни cookie, ни назначения варианта (иначе владелец попал бы в эксперименты и
@@ -64,8 +71,17 @@ final readonly class PageController
 
         // Ботам задание не нужно: тест они не проходят, а токены и сборка теста на каждый обход — лишняя работа.
         $first = $request->path === '/' && !$bot ? self::dataBlock($this->firstQuestion()) : '';
+        if ($shared !== null) {
+            $first = self::dataBlock([
+                'iq' => $shared->iq,
+                'percentile' => $shared->percentile,
+                'level' => Scorer::levelFor($shared->iq)['title'],
+            ], self::SHARE_ID);
+        }
         $html = self::inject($template, $this->variants($visitorId, $bot, $issued), $first);
-        $response = new Response(200, $html, ['Content-Type' => 'text/html; charset=utf-8']);
+        // Неизвестная ссылка — та же страница, но со статусом 404: поисковики и мессенджеры не запоминают пустую карточку.
+        $status = $sharedId !== null && $shared === null ? 404 : 200;
+        $response = new Response($status, $html, ['Content-Type' => 'text/html; charset=utf-8']);
         if ($issued) {
             $response = $response->withHeader('Set-Cookie', $this->cookie->header($visitorId));
         }
@@ -95,10 +111,16 @@ final readonly class PageController
      *
      * @param array<string, mixed> $data
      */
-    public static function dataBlock(array $data): string
+    public static function dataBlock(array $data, string $id = self::FIRST_ID): string
     {
         $json = json_encode($data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT | JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
-        return '<script type="application/json" id="' . self::FIRST_ID . '">' . $json . '</script>';
+        return '<script type="application/json" id="' . $id . '">' . $json . '</script>';
+    }
+
+    /** Сегмент из адреса /s/{share_id}: любой, а настоящий он или нет, решает ShareRepository (не найден — 404). */
+    private static function sharedId(string $path): ?string
+    {
+        return preg_match('#^/s/([^/]*)$#D', $path, $m) === 1 ? $m[1] : null;
     }
 
     /** /admin и всё под ним — один экран SPA (код админки грузится отдельным чанком). */

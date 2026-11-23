@@ -4,6 +4,9 @@ declare(strict_types=1);
 
 namespace Iq\Page;
 
+use Iq\Scoring\Scorer;
+use Iq\Share\SharedResult;
+
 /**
  * Мета-теги страницы для поисковиков и превью ссылок (Telegram, соцсети): title, description, canonical,
  * Open Graph, Twitter Card, theme-color, robots. Чистая функция пути и origin сайта, без базы.
@@ -31,17 +34,29 @@ final readonly class PageMeta
     {
     }
 
-    /** Теги для вставки в <head> (по одному на строку). */
-    public function head(string $path): string
+    /**
+     * Теги для вставки в <head> (по одному на строку). $share — страница /s/{id}: заголовок, описание и картинка
+     * превью берутся из результата, остальное (noindex, без canonical) — как у любой не главной страницы.
+     */
+    public function head(string $path, ?SharedResult $share = null): string
     {
         $indexable = $path === '/';
         $title = self::isAdmin($path) ? self::ADMIN_TITLE : self::TITLE;
+        $description = self::DESCRIPTION;
         $url = $this->origin . $path;
         $image = $this->origin . self::IMAGE_PATH;
+        $imageAlt = self::IMAGE_ALT;
+        if ($share !== null) {
+            $level = Scorer::levelFor($share->iq)['title'];
+            $title = "IQ {$share->iq} — результат IQ-теста";
+            $description = "Выше, чем у {$share->percentile}% людей. Уровень: $level. Пройдите тест и узнайте свой IQ за 15 минут.";
+            $image = $this->origin . '/api/share/' . $share->shareId . '.png';
+            $imageAlt = "IQ {$share->iq}: выше, чем у {$share->percentile}% людей";
+        }
 
         $tags = [
             '<title>' . self::e($title) . '</title>',
-            self::meta('name', 'description', self::DESCRIPTION),
+            self::meta('name', 'description', $description),
             self::meta('name', 'robots', $indexable ? 'index,follow' : 'noindex'),
         ];
         if ($indexable) {
@@ -53,26 +68,26 @@ final readonly class PageMeta
             self::meta('property', 'og:type', 'website'),
             self::meta('property', 'og:site_name', self::SITE_NAME),
             self::meta('property', 'og:title', $title),
-            self::meta('property', 'og:description', self::DESCRIPTION),
-            self::meta('property', 'og:url', $indexable ? $url : $this->origin . '/'),
+            self::meta('property', 'og:description', $description),
+            self::meta('property', 'og:url', $indexable || $share !== null ? $url : $this->origin . '/'),
             self::meta('property', 'og:locale', 'ru_RU'),
             self::meta('property', 'og:image', $image),
             self::meta('property', 'og:image:type', 'image/png'),
             self::meta('property', 'og:image:width', (string) self::IMAGE_WIDTH),
             self::meta('property', 'og:image:height', (string) self::IMAGE_HEIGHT),
-            self::meta('property', 'og:image:alt', self::IMAGE_ALT),
+            self::meta('property', 'og:image:alt', $imageAlt),
             self::meta('name', 'twitter:card', 'summary_large_image'),
             self::meta('name', 'twitter:title', $title),
-            self::meta('name', 'twitter:description', self::DESCRIPTION),
+            self::meta('name', 'twitter:description', $description),
             self::meta('name', 'twitter:image', $image),
         ];
         return implode("\n    ", $tags);
     }
 
     /** Подставляет теги в шаблон; без маркера (старый шаблон) — перед </head>. */
-    public function inject(string $html, string $path): string
+    public function inject(string $html, string $path, ?SharedResult $share = null): string
     {
-        $head = $this->head($path);
+        $head = $this->head($path, $share);
         $html = preg_replace('#<title>.*?</title>\s*#su', '', $html) ?? $html;
         if (str_contains($html, self::MARKER)) {
             return str_replace(self::MARKER, $head, $html);
