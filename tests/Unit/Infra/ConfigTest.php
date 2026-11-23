@@ -68,4 +68,71 @@ final class ConfigTest extends TestCase
         }
         self::assertFalse(self::make(env: 'dev', origin: 'http://localhost:5173')->isProd());
     }
+
+    /** Хэш, который выдаёт password_hash(…, PASSWORD_ARGON2ID) — в config.php его кладут как есть. */
+    private const string ARGON = '$argon2id$v=19$m=65536,t=4,p=1$UU4zTFp2eDhLNC9veVBudg$WMh0zb4pImNZkhlfbX/ZNv/WqwpkwhQAFyNN/tA0hjE';
+
+    public function testAdminPasswordHashIsOptional(): void
+    {
+        self::assertNull(self::make()->adminPasswordHash, 'без хэша вход в админку закрыт, пароля по умолчанию нет');
+        $config = new Config('prod', 'https://iq.example', self::SECRET, self::DB, '/', self::ARGON);
+        self::assertSame(self::ARGON, $config->adminPasswordHash);
+    }
+
+    /**
+     * Не argon2id — ошибка конфигурации, а не «вход никогда не удаётся»: bcrypt, открытый пароль,
+     * хэш, испорченный подстановкой «$v» в двойных кавычках PHP, пустая строка.
+     */
+    public function testAdminPasswordHashMustBeArgon2id(): void
+    {
+        $bad = [
+            '',
+            'hunter2',
+            password_hash('x', PASSWORD_BCRYPT),
+            '$argon2i$v=19$m=65536,t=4,p=1$UU4zTFp2eDhLNC9veVBudg$WMh0zb4pImNZkhlfbX/ZNv/WqwpkwhQAFyNN/tA0hjE',
+            '$argon2id=19,t=4,p=1$UU4zTFp2eDhLNC9veVBudg$WMh0zb4pImNZkhlfbX/ZNv/WqwpkwhQAFyNN/tA0hjE',
+            self::ARGON . "\n",
+            ' ' . self::ARGON,
+        ];
+        foreach ($bad as $hash) {
+            $build = static fn () => new Config('prod', 'https://iq.example', self::SECRET, self::DB, '/', $hash);
+            self::assertSame('admin', self::rejection($build), "хэш «{$hash}»");
+        }
+    }
+
+    /** config.php: 'admin' => ['password_hash' => …]; нет секции или пустая строка — хэша нет. */
+    public function testAdminPasswordHashIsReadFromConfigFile(): void
+    {
+        $cases = [
+            "['admin' => ['password_hash' => '" . self::ARGON . "']]" => self::ARGON,
+            "['admin' => ['password_hash' => '']]" => null,
+            "['admin' => []]" => null,
+            '[]' => null,
+        ];
+        foreach ($cases as $php => $expected) {
+            self::assertSame($expected, self::loadWith($php)->adminPasswordHash, $php);
+        }
+    }
+
+    public function testNonStringAdminPasswordHashInConfigFileIsRejected(): void
+    {
+        foreach (["['admin' => ['password_hash' => 123]]", "['admin' => 'x']"] as $php) {
+            self::assertSame('admin', self::rejection(static fn () => self::loadWith($php)), $php);
+        }
+    }
+
+    /** Config::load из временного корня с app/config.php; env/origin/secret/db перекрывает окружение тестов. */
+    private static function loadWith(string $phpArray): Config
+    {
+        $root = sys_get_temp_dir() . '/iq-config-' . bin2hex(random_bytes(6));
+        mkdir($root . '/app', 0700, true);
+        file_put_contents($root . '/app/config.php', "<?php\nreturn $phpArray;\n");
+        try {
+            return Config::load($root);
+        } finally {
+            unlink($root . '/app/config.php');
+            rmdir($root . '/app');
+            rmdir($root);
+        }
+    }
 }

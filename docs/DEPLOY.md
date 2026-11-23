@@ -40,8 +40,26 @@ npm --prefix web run build
    ```powershell
    php -r "echo bin2hex(random_bytes(32));"
    ```
-3. Убедиться, что `app/var/` можно записывать (там логи и кэш версии схемы). Если папки нет — создать `app/var/log`.
-4. Открыть `https://iq.ozzy1986.com/api/health` — должно быть `{"status":"ok"}`. Таблицы создаются сами при первом запросе.
+3. Пароль админки (`/api/admin/login`). Без него войти в админку нельзя — пароля по умолчанию нет.
+   - Проверить, что PHP хостинга умеет argon2id (должно быть `bool(true)`):
+     ```
+     /opt/php8.5/bin/php -r "var_dump(defined('PASSWORD_ARGON2ID'));"
+     ```
+   - Получить хэш — локально или в консоли хостинга. Команда ждёт пароль на входе: ввести его и нажать Enter
+     (так пароль не попадёт в историю команд). Пароль — длинный и случайный, нигде больше не используемый.
+     ```
+     php -r "echo password_hash(trim(fgets(STDIN)), PASSWORD_ARGON2ID), PHP_EOL;"
+     ```
+   - Вписать хэш в `app/config.php` **в одинарных кавычках** (в двойных PHP подставит `$v…`, `$m…` —
+     хэш испортится, и сайт не загрузит конфигурацию):
+     ```php
+     'admin' => ['password_hash' => '$argon2id$v=19$m=65536,t=4,p=1$…$…'],
+     ```
+   - Сменить пароль — заменить хэш тем же способом. Уже выданные cookie входа живут до 12 часов; чтобы выкинуть
+     всех сразу — `DELETE FROM admin_sessions;` в phpMyAdmin.
+   - После правки открыть `/api/health` (сайт жив) и войти: `POST /api/admin/login` — 200.
+4. Убедиться, что `app/var/` можно записывать (там логи и кэш версии схемы). Если папки нет — создать `app/var/log`.
+5. Открыть `https://iq.ozzy1986.com/api/health` — должно быть `{"status":"ok"}`. Таблицы создаются сами при первом запросе.
 
 ## 4. Cron (панель → Планировщик)
 
@@ -66,6 +84,7 @@ npm --prefix web run build
 - [ ] API: `Cache-Control: no-store`, `default-src 'none'`, CORP same-origin; nginx не кэширует ответы.
 - [ ] Cookie `__Host-iq_p`: `HttpOnly; SameSite=Lax; Secure; Path=/`.
 - [ ] POST без Origin и с `Origin: null` — 403.
+- [ ] Админка: `GET /api/admin/me` без cookie — 401; вход — cookie `__Host-iq_admin`: `HttpOnly; SameSite=Strict; Secure; Path=/; Max-Age=43200`; шестая неверная попытка за минуту — 429.
 - [ ] http → https и www → без www, 301.
 - [ ] `display_errors` выключен: сломанный `config.php` показывает пустую 500.
 - [ ] Версия MySQL ≥ 8.0.19, `GET_LOCK` работает.
