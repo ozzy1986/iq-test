@@ -25,12 +25,38 @@ function phpLayout(): Plugin {
   }
 }
 
+/**
+ * Шрифты, которые нужны на первом экране (latin и cyrillic), грузятся сразу из <head>, а не после разбора CSS:
+ * иначе цепочка HTML → CSS → шрифт добавляет круг запросов к первой отрисовке текста.
+ * crossorigin обязателен даже для своего домена — шрифты запрашиваются в анонимном CORS-режиме.
+ */
+function preloadFonts(): Plugin {
+  return {
+    name: 'preload-fonts',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(_html, ctx) {
+        return Object.keys(ctx.bundle ?? {})
+          .filter((file) => /\/onest-(latin|cyrillic)-[\w-]+\.woff2$/.test(file))
+          .map((file) => ({
+            tag: 'link',
+            attrs: { rel: 'preload', as: 'font', type: 'font/woff2', href: `/${file}`, crossorigin: '' },
+            injectTo: 'head-prepend' as const,
+          }))
+      },
+    },
+  }
+}
+
 export default defineConfig({
-  plugins: [react(), phpLayout()],
+  plugins: [react(), phpLayout(), preloadFonts()],
   build: {
     outDir: PUBLIC,
     emptyOutDir: false,
     assetsDir: 'assets',
+    // Шрифты не вшиваются в CSS base64-строкой: CSS блокирует первую отрисовку, а крошечный шрифт грузится отдельно.
+    assetsInlineLimit: (file) => (file.endsWith('.woff2') ? false : undefined),
   },
   server: {
     port: 5173,

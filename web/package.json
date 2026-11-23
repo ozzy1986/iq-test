@@ -11,11 +11,11 @@
     "test:e2e:prod": "playwright test -c playwright.prod.config.ts"
   },
   "dependencies": {
-    "@fontsource-variable/onest": "^5.3.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@fontsource-variable/onest": "^5.3.1",
     "@playwright/test": "^1.65.1",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",

@@ -17,6 +17,12 @@ async function expectTouchTargets(page: Page) {
   expect(small).toEqual([])
 }
 
+/** Поля ввода не меньше 16 px: иначе iOS (Safari, WKWebView в Telegram) при фокусе приближает страницу. */
+async function expectInputFontSize(page: Page, selector: string) {
+  const size = await page.locator(selector).evaluate((el) => parseFloat(getComputedStyle(el).fontSize))
+  expect(size).toBeGreaterThanOrEqual(16)
+}
+
 /** Снимок экрана целиком — в test-results, чтобы глазами посмотреть вёрстку после прогона. */
 async function shot(page: Page, name: string) {
   await page.screenshot({ path: `test-results/screens/${test.info().project.name}-${name}.png`, fullPage: true })
@@ -80,6 +86,17 @@ test('воронка: тест → paywall → оплата → результа
   await expectNoHorizontalScroll(page)
   await expectTouchTargets(page)
 
+  // Поле почты: шрифт ≥ 16 px, а при фокусе закреплённая кнопка его не перекрывает (узкий экран с клавиатурой).
+  await expectInputFontSize(page, '#lead-email')
+  await page.locator('#lead-email').focus()
+  const covered = await page.evaluate(() => {
+    const input = document.querySelector('#lead-email')!.getBoundingClientRect()
+    const cta = document.querySelector('.sticky-cta')!
+    const bar = cta.getBoundingClientRect()
+    return getComputedStyle(cta).position === 'sticky' && input.bottom > bar.top && input.top < bar.bottom
+  })
+  expect(covered).toBe(false)
+
   // Почта без оплаты: результат закрепляется за человеком.
   await page.getByRole('button', { name: 'Сохранить' }).click()
   await expect(page.getByRole('alert')).toHaveText('Проверьте адрес почты')
@@ -94,6 +111,7 @@ test('воронка: тест → paywall → оплата → результа
   await expect(page.getByText(/Следующее списание — .+/)).toBeVisible()
   await shot(page, 'checkout')
   await expectNoHorizontalScroll(page)
+  await expectInputFontSize(page, '#email')
   await page.getByRole('button', { name: /Оплатить/ }).click()
   await expect(page.getByRole('alert')).toHaveText('Проверьте адрес почты')
   // Почта своя у каждого проекта: база общая на прогон, а пробный период — один на почту.

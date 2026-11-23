@@ -1,12 +1,10 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { screen } from './analytics'
 import { api, ApiError, progress, saved, type Progress, type SessionState } from './api'
 import { reducedMotion } from './motion'
-import Checkout from './screens/Checkout'
 import Home from './screens/Home'
-import Paywall from './screens/Paywall'
+import { Checkout, Paywall, ResultScreen } from './screens/lazy'
 import Quiz from './screens/Quiz'
-import ResultScreen from './screens/Result'
 import { ErrorBoundary, Status } from './ui'
 
 const ROUTE = /^\/t\/([0-9a-f-]{36})(\/checkout)?\/?$/
@@ -163,7 +161,13 @@ function Flow({ id, checkout, nav, start, starting }: FlowProps) {
   if (!state) return <Status />
 
   if (state.status === 'started') return <Quiz state={state} onFinished={setState} enterTop={entered?.top} />
-  if (state.access) return <ResultScreen state={state} onState={setState} retake={start} retaking={starting} />
-  if (checkout) return <Checkout state={state} onPaid={(s) => { setState(s); nav(`/t/${id}`, true) }} nav={nav} />
-  return <Paywall state={state} onState={setState} nav={nav} />
+  return (
+    <Suspense fallback={<Status />}>
+      {state.access
+        ? <ResultScreen state={state} onState={setState} retake={start} retaking={starting} />
+        : checkout
+          ? <Checkout state={state} onPaid={(s) => { setState(s); nav(`/t/${id}`, true) }} nav={nav} />
+          : <Paywall state={state} onState={setState} nav={nav} />}
+    </Suspense>
+  )
 }

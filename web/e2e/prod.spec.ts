@@ -269,3 +269,94 @@ test('первый экран без сдвигов вёрстки (CLS ≈ 0)',
   const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls)
   expect(cls, `CLS ${cls}`).toBeLessThan(0.02)
 })
+
+// ---- Мобильная вёрстка во встроенном браузере Telegram (задача 5.4) ----
+
+// Android WebView (маркер «; wv)») и iOS WKWebView (без токена Safari): сервер не считает их ботами.
+const ANDROID_WV = 'Mozilla/5.0 (Linux; Android 13; Pixel 6a; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/120.0.6099.230 Mobile Safari/537.36'
+const IOS_WV = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
+const PHONES = [
+  { name: '360x640', width: 360, height: 640, ua: ANDROID_WV },
+  { name: '375x667', width: 375, height: 667, ua: IOS_WV },
+  { name: '390x844', width: 390, height: 844, ua: IOS_WV },
+  { name: '412x915', width: 412, height: 915, ua: ANDROID_WV },
+]
+
+for (const phone of PHONES) {
+  test(`телефон ${phone.name}: без горизонтальной прокрутки, задание с вариантами целиком на первом экране`, async ({ browser }, info) => {
+    const context = await browser.newContext({
+      baseURL: info.project.use.baseURL, viewport: { width: phone.width, height: phone.height },
+      userAgent: phone.ua, isMobile: true, hasTouch: true,
+    })
+    const page = await context.newPage()
+    // Несколько раз: первое задание каждый раз другое (ряд, матрица, логика, слова), и каждое должно помещаться.
+    for (let i = 0; i < 4; i++) {
+      await page.goto('/')
+      await expect(page.locator('#test .option').first()).toBeVisible()
+      const m = await page.evaluate(() => ({
+        overflow: document.documentElement.scrollWidth - innerWidth,
+        bottom: Math.max(...[...document.querySelectorAll('#test .option')].map((o) => o.getBoundingClientRect().bottom)),
+        small: [...document.querySelectorAll('button, summary, a')]
+          .map((el) => ({ el, r: el.getBoundingClientRect() }))
+          .filter(({ r }) => r.width > 0 && r.top >= 0 && r.top < innerHeight && r.height < 44)
+          .map(({ el }) => el.className || el.textContent!.slice(0, 20)),
+      }))
+      expect(m.overflow, 'горизонтальная прокрутка').toBeLessThanOrEqual(0)
+      expect(m.bottom, 'нижний вариант ответа ниже края экрана').toBeLessThanOrEqual(phone.height)
+      expect(m.small, 'кнопки ниже 44 px').toEqual([])
+    }
+    await context.close()
+  })
+}
+
+test('альбомный телефон 844×390: без горизонтальной прокрутки, зоны нажатия не меньше 44 px', async ({ browser }, info) => {
+  const context = await browser.newContext({
+    baseURL: info.project.use.baseURL, viewport: { width: 844, height: 390 }, userAgent: ANDROID_WV, isMobile: true, hasTouch: true,
+  })
+  const page = await context.newPage()
+  await page.goto('/')
+  await expect(page.locator('#test .option').first()).toBeVisible()
+  await page.locator('.nav-cta').evaluate((el) => el.classList.add('shown')) // кнопка в шапке — самый низкий элемент
+  const m = await page.evaluate(() => ({
+    overflow: document.documentElement.scrollWidth - innerWidth,
+    small: [...document.querySelectorAll('button, summary')].filter((el) => el.getBoundingClientRect().height < 44).map((el) => el.className || el.textContent),
+  }))
+  expect(m.overflow).toBeLessThanOrEqual(0)
+  expect(m.small).toEqual([])
+  await context.close()
+})
+
+test('шрифты: два preload-файла (latin, cyrillic), лишние подмножества не грузятся, до 30 КБ', async ({ page }) => {
+  const fonts: string[] = []
+  page.on('response', (r) => { if (r.url().endsWith('.woff2')) fonts.push(new URL(r.url()).pathname) })
+  const res = await page.goto('/')
+  const html = await res!.text()
+  const preloaded = [...html.matchAll(/<link rel="preload" as="font" type="font\/woff2" href="([^"]+)" crossorigin/g)].map((m) => m[1])
+  expect(preloaded).toHaveLength(2)
+  expect(preloaded.some((p) => p.includes('onest-latin'))).toBe(true)
+  expect(preloaded.some((p) => p.includes('onest-cyrillic'))).toBe(true)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Узнайте свой IQ')
+  await page.waitForLoadState('networkidle')
+  // latin-ext, vietnamese, math и прочее из fontsource не нужны: всё — в двух файлах плюс крошечные «₽» и стрелки.
+  expect(fonts.filter((f) => !/onest-(latin|cyrillic|currency|symbols)-/.test(f))).toEqual([])
+  for (const p of preloaded) expect(fonts).toContain(p)
+  let total = 0
+  for (const f of fonts) total += (await (await page.request.get(f)).body()).length
+  expect(total, `шрифты на первом экране, байт: ${total}`).toBeLessThanOrEqual(30 * 1024)
+})
+
+test('оплата и результат — отдельные чанки: в стартовый JS не входят, после первого ответа подгружаются заранее', async ({ page }) => {
+  const js: string[] = []
+  page.on('response', (r) => {
+    const p = new URL(r.url()).pathname
+    if (p.startsWith('/assets/') && p.endsWith('.js')) js.push(p)
+  })
+  const lazy = () => js.filter((p) => /\/(Paywall|Checkout|Result)-/.test(p)).length
+  await page.goto('/')
+  await expect(page.locator('#test .option').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  expect(lazy()).toBe(0)
+  await page.locator('#test .option').first().click()
+  await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
+  await expect.poll(lazy, { timeout: 10_000 }).toBe(3)
+})

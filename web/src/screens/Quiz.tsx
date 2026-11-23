@@ -4,6 +4,7 @@ import { api, progress, sleep, type SessionState } from '../api'
 import { motionMs, reducedMotion } from '../motion'
 import { Progress, QuestionView, useOptionKeys } from '../QuestionView'
 import { Status, useTitle } from '../ui'
+import { prefetchScreens } from './lazy'
 
 const STEPS = ['Проверяем ответы', 'Считаем баллы по четырём навыкам', 'Собираем отчёт']
 
@@ -55,6 +56,10 @@ export default function Quiz({ state, onFinished, enterTop }: Props) {
   }, []) // один раз, при входе
 
   useEffect(() => screen('quiz'), [])
+  useEffect(() => {
+    const t = setTimeout(prefetchScreens, 1500) // не мешаем отрисовке второго вопроса
+    return () => clearTimeout(t)
+  }, [])
   useEffect(() => {
     const id = q.id
     mark.current = activeMs()

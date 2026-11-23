@@ -1,6 +1,25 @@
 /* Стиль qoder: шалфейный холст, почти чёрный текст, один акцент, заголовки 500, пилюли. */
+/* Шрифт — подмножество Onest (web/scripts/subset-fonts.py): latin и cyrillic идут через preload (vite.config.ts),
+   «₽» и стрелки — крошечные отдельные файлы. font-display: swap + подогнанный по ширине запасной шрифт: при подмене
+   текст почти не меняет ширину строк, раскладка не прыгает. */
+@font-face { font-family: 'Onest Variable'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url('./fonts/onest-latin.woff2') format('woff2');
+  unicode-range: U+0020-007E, U+00A0-00FF, U+2013-2014, U+2018-201D, U+2022, U+2026, U+2212; }
+@font-face { font-family: 'Onest Variable'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url('./fonts/onest-cyrillic.woff2') format('woff2');
+  unicode-range: U+0400-045F, U+0490-0491, U+2116; }
+@font-face { font-family: 'Onest Variable'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url('./fonts/onest-currency.woff2') format('woff2'); unicode-range: U+20BD; }
+@font-face { font-family: 'Onest Variable'; font-style: normal; font-weight: 400 600; font-display: swap;
+  src: url('./fonts/onest-symbols.woff2') format('woff2'); unicode-range: U+2190-2193, U+2713; }
+/* Запасные шрифты с шириной глифов Onest: Arial (iOS, desktop) и Roboto (Android). Не нашлись — берётся system-ui. */
+@font-face { font-family: 'Onest Fallback'; font-weight: 400 500; src: local('Arial'), local('ArialMT'); size-adjust: 104%; }
+@font-face { font-family: 'Onest Fallback'; font-weight: 600 700; src: local('Arial Bold'), local('Arial-BoldMT'); size-adjust: 98.7%; }
+@font-face { font-family: 'Onest Fallback Android'; font-weight: 400 500; src: local('Roboto'), local('Roboto-Regular'); size-adjust: 113%; }
+@font-face { font-family: 'Onest Fallback Android'; font-weight: 600 700; src: local('Roboto Bold'), local('Roboto-Bold'); size-adjust: 109%; }
+
 :root {
-  --font-sans: 'Onest Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Onest Variable', 'Onest Fallback', 'Onest Fallback Android', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   --bg: #f3f5f2;
   --bg-elev: #fbfcfa;
@@ -10,8 +29,8 @@
   --border-strong: #c8cfc4;
 
   --text: #12140f;
-  --text-muted: #6b7068;
-  --text-faint: #8e938b;
+  --text-muted: #5d625a;
+  --text-faint: #686d65;
 
   /* Акцент проекта: глубокий синий */
   --accent: #24457a;
@@ -35,6 +54,9 @@
 
   --column: 600px;
   --gutter: 20px;
+  /* Боковые поля с учётом выреза (альбомная ориентация): viewport-fit=cover включён в index.html. */
+  --pl: max(var(--gutter), env(safe-area-inset-left));
+  --pr: max(var(--gutter), env(safe-area-inset-right));
   --header-h: 60px;
   /* Затухание главной при переходе в тест (читает и скрипт, motion.ts). */
   --focus-ms: 280ms;
@@ -75,7 +97,7 @@ h1:focus { outline: none; }
 .ok-text { color: var(--ok); }
 
 /* ---- каркас ---- */
-.app { min-height: 100dvh; display: flex; flex-direction: column; }
+.app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .site-header {
   position: sticky; top: 0; z-index: 10;
   padding-top: env(safe-area-inset-top);
@@ -85,7 +107,7 @@ h1:focus { outline: none; }
   border-bottom: 1px solid rgba(18, 20, 15, 0.06);
 }
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px;
-  height: var(--header-h); max-width: var(--column); margin: 0 auto; padding: 0 var(--gutter); }
+  height: var(--header-h); max-width: var(--column); margin: 0 auto; padding: 0 var(--pr) 0 var(--pl); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px;
   letter-spacing: -0.02em; color: var(--text); text-decoration: none; min-height: 44px; }
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
@@ -98,11 +120,11 @@ h1:focus { outline: none; }
 
 .site-footer { border-top: 1px solid rgba(18, 20, 15, 0.06); padding-bottom: env(safe-area-inset-bottom); }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
-  max-width: var(--column); margin: 0 auto; padding: 20px var(--gutter);
+  max-width: var(--column); margin: 0 auto; padding: 20px var(--pr) 20px var(--pl);
   font-size: 13px; line-height: 1.5; color: var(--text-faint); }
 
 .screen { flex: 1; width: 100%; max-width: var(--column); margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
-  padding: 28px var(--gutter) max(40px, env(safe-area-inset-bottom)); animation: rise 0.2s var(--ease); }
+  padding: 28px var(--pr) max(40px, env(safe-area-inset-bottom)) var(--pl); animation: rise 0.2s var(--ease); }
 .screen.center { align-items: center; justify-content: center; text-align: center; gap: 16px; }
 .screen section { display: flex; flex-direction: column; gap: 14px; }
 @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
@@ -149,7 +171,9 @@ h1:focus { outline: none; }
 .fig-missing { color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-sm); }
 
 /* ---- главная: тест на первом экране ---- */
-.landing { gap: 12px; padding-top: 14px; }
+.landing, .landing .question { animation: none; }
+.landing { gap: 12px; padding-top: 10px; }
+.landing .progress-row { min-height: 28px; }
 .hero { align-items: center; text-align: center; gap: 2px !important; }
 .landing .title-hero { font-size: clamp(30px, 8.4vw, 46px); line-height: 1.1; }
 .trust { min-height: 24px; font-size: 14px; line-height: 24px; color: var(--text-muted); white-space: nowrap; overflow: hidden;
@@ -190,7 +214,8 @@ h1:focus { outline: none; }
 .progress div { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s var(--ease); }
 .question { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; animation: rise 0.2s var(--ease);
   /* Клетка матрицы и фигуры вариантов подстраиваются под высоту экрана: на телефоне задание помещается целиком. */
-  --cell: clamp(44px, calc((100svh - 480px) / 4.6), 88px); }
+  --cell: clamp(44px, calc((100vh - 480px) / 4.6), 88px); }
+@supports (height: 100svh) { .question { --cell: clamp(44px, calc((100svh - 480px) / 4.6), 88px); } }
 .prompt { font-size: clamp(22px, 5.6vw, 28px); line-height: 1.22; }
 .series { padding: 18px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
   font-size: clamp(22px, 6.4vw, 28px); font-weight: 500; letter-spacing: 0.01em; text-align: center; }
@@ -253,13 +278,17 @@ h1:focus { outline: none; }
 .terms ul { display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: var(--text-muted); }
 .terms li { padding-left: 16px; position: relative; }
 .terms li::before { content: ''; position: absolute; left: 0; top: 0.65em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
-.sticky-cta { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--gutter)) -40px; padding: 14px var(--gutter) max(16px, env(safe-area-inset-bottom));
+.sticky-cta { position: sticky; bottom: 0; margin: 0 calc(-1 * var(--pr)) -40px calc(-1 * var(--pl)); padding: 14px var(--pr) max(16px, env(safe-area-inset-bottom)) var(--pl);
   background: linear-gradient(to top, var(--bg) 72%, rgba(243, 245, 242, 0)); }
 
 .lead-card { gap: 10px; }
 .lead-card label { color: var(--text); font-size: 15px; }
+/* Экранная клавиатура: закреплённая кнопка не должна перекрывать поле почты, а браузер при фокусе докручивает поле с запасом. */
+.paywall:has(input:focus) .sticky-cta { position: static; }
+input { scroll-margin: 72px 0 150px; }
 .inline-form { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
 .inline-form .btn { width: auto; min-height: 50px; }
+@media (max-width: 400px) { .inline-form { grid-template-columns: 1fr; } .inline-form .btn { width: 100%; } }
 
 /* ---- оформление ---- */
 .checkout { padding-top: 12px; gap: 16px; }
@@ -341,7 +370,7 @@ details > :not(summary) { margin: 0 16px 14px; }
   .landing { gap: 14px; padding-top: 28px; }
   .below { margin-top: 40px; gap: 56px; }
   .quiz, .checkout { padding-top: 28px; }
-  .btn.nav-cta { min-height: 40px; padding: 8px 20px; }
+  .btn.nav-cta { padding: 8px 20px; }
   .cta-bottom, .start-card .btn { max-width: 360px; align-self: center; }
   .card, .form-card { padding: 24px; }
   .how li { padding-left: 72px; }
@@ -355,6 +384,15 @@ details > :not(summary) { margin: 0 16px 14px; }
   .option { min-height: 50px; padding: 8px 14px; font-size: 16px; }
   .options { gap: 8px; }
   .series { padding: 12px; }
+}
+/* Совсем невысокий экран (360×640, iPhone SE): первое задание с вариантами целиком на первом экране. */
+@media (max-height: 700px) {
+  .landing { gap: 8px; padding-top: 6px; }
+  .landing .title-hero { font-size: 26px; }
+  .landing .quiz-block { gap: 4px; }
+  .landing .question { gap: 8px; margin-top: 2px; }
+  .landing .option { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+  .landing .options { gap: 6px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; }
