@@ -166,7 +166,13 @@ Cron на хостинге запускается через `/opt/php8.5/bin/ph
 ```
 17 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/calibrate.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-calibrate.log 2>&1
 43 4 * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/cleanup.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-cleanup.log 2>&1
+*/10 * * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/reconcile.php >> /home/c/cv55478/iq.ozzy1986.com/app/var/log/cron-reconcile.log 2>&1
 ```
+
+`reconcile.php` доводит платежи, зависшие в `pending` дольше 10 минут (`--older-than=N`): запрос оплаты упал между
+списанием и подтверждением. Исход спрашивается у провайдера по ключу идемпотентности: списал — подписка и
+`payment_success`, отказал — `failed`, ключа не видел — `canceled`. Профиль, который платит прямо сейчас, пропускается.
+Прохождение с любым платежом (и `pending`) `cleanup.php` не удаляет, так что сверке всегда есть что подтверждать.
 
 `cleanup.php` удаляет начатые прохождения без платежей старше 7 дней, законченные прохождения профилей без платежей и подписки
 старше 180 дней и строки `rate_limits` старше 2 дней (пачками по 1000; сроки — константы `Iq\Maintenance\Cleanup`).

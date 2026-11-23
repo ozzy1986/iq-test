@@ -23,6 +23,8 @@ export type Plan = {
   amount: number
   period_days: number
 }
+/** Предложение к оплате: из SessionState или из ответа 409 «Цена изменилась». */
+export type PriceOffer = { trial: boolean; amount: number; days: number }
 export type Subscription = {
   trial: boolean
   plan: string
@@ -38,7 +40,7 @@ export type SessionState = {
   answers: Record<string, number>
   plan: Plan
   /** Что будет списано сейчас: пробный период для новых, полная цена для вернувшихся. */
-  offer: { trial: boolean; amount: number; days: number }
+  offer: PriceOffer
   subscription: Subscription | null
   access: boolean
   email: string | null
@@ -72,10 +74,15 @@ export type Result = {
 }
 
 export class ApiError extends Error {
-  constructor(public status: number, message: string) {
+  /** offer — новая цена при 409 «Цена изменилась» у оплаты: показать её и дождаться подтверждения. */
+  constructor(public status: number, message: string, public offer?: PriceOffer) {
     super(message)
   }
 }
+
+const isOffer = (o: unknown): o is PriceOffer =>
+  typeof o === 'object' && o !== null &&
+  typeof (o as PriceOffer).trial === 'boolean' && typeof (o as PriceOffer).amount === 'number' && typeof (o as PriceOffer).days === 'number'
 
 const TIMEOUT_MS = 15_000
 const FALLBACK = 'Что-то пошло не так. Попробуйте ещё раз.'
@@ -96,7 +103,7 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
   }
   if (!res.ok) {
     const data = await res.json().catch(() => null)
-    throw new ApiError(res.status, typeof data?.detail === 'string' ? data.detail : FALLBACK)
+    throw new ApiError(res.status, typeof data?.detail === 'string' ? data.detail : FALLBACK, isOffer(data?.offer) ? data.offer : undefined)
   }
   return res.status === 204 ? (undefined as T) : res.json()
 }
@@ -117,7 +124,9 @@ export const api = {
     request<unknown>('PUT', `/sessions/${id}/answers/${qid}`, { option }),
   finish: (id: string) => request<SessionState>('POST', `/sessions/${id}/finish`),
   lead: (id: string, email: string) => request<SessionState>('POST', `/sessions/${id}/lead`, { email }),
-  checkout: (id: string, email: string) => request<SessionState>('POST', `/sessions/${id}/checkout`, { email }),
+  /** expected_amount — сумма, которую человек видел на кнопке: сервер не спишет другую (ответит 409 с новой ценой). */
+  checkout: (id: string, email: string, expectedAmount: number) =>
+    request<SessionState>('POST', `/sessions/${id}/checkout`, { email, expected_amount: expectedAmount }),
   cancel: (id: string) => request<SessionState>('POST', `/sessions/${id}/subscription/cancel`),
   result: (id: string) => request<Result>('GET', `/sessions/${id}/result`),
   track: (name: string, session_id?: string) => {

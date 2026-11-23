@@ -77,6 +77,22 @@ final class CleanupTest extends TestCase
         self::assertSame([2, 3, 5, 6, 7], $this->remaining());
     }
 
+    /** Платёж в pending (ждёт cron reconcile.php) держит прохождение так же, как завершённый: иначе сверке нечего подтверждать. */
+    public function testKeepsSessionsWithAPendingPayment(): void
+    {
+        $this->session(1, 'finished', '400', 1);
+        $this->session(2, 'started', '30', 2);
+        foreach ([[1, 1], [2, 2]] as [$session, $profile]) {
+            $this->db->run(
+                "INSERT INTO payments (session_id, profile_id, created_at, amount, period_days, provider, idempotency_key, status)
+                 VALUES (?, ?, '2026-11-01 00:00:00', 2900, 7, 'fake', ?, 'pending')",
+                [self::id($session), self::id(1000 + $profile), self::id(5000 + $session)],
+            );
+        }
+        self::assertSame(['started' => 0, 'finished' => 0], array_intersect_key($this->app->get(Cleanup::class)->run(), ['started' => 0, 'finished' => 0]));
+        self::assertSame([1, 2], $this->remaining());
+    }
+
     public function testKeepsFinishedSessionsOfProfilesWithASubscription(): void
     {
         $this->session(1, 'finished', '300', 1);

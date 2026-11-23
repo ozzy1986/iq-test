@@ -1,10 +1,13 @@
 import { useEffect, useState, type FormEvent } from 'react'
-import { api, date, isEmail, price, sleep, type SessionState } from '../api'
+import { api, ApiError, date, isEmail, price, sleep, type SessionState } from '../api'
 import type { Nav } from '../App'
 import { Status, useTitle } from '../ui'
 
 export default function Checkout({ state, onPaid, nav }: { state: SessionState; onPaid: (s: SessionState) => void; nav: Nav }) {
-  const { plan, offer } = state
+  const { plan } = state
+  // Цена на экране = цена, которую подтверждает кнопка. Сервер может ответить 409 с другой (пробный по этой
+  // почте уже был) — тогда показываем новую и списываем только после второго нажатия.
+  const [offer, setOffer] = useState(state.offer)
   const renewal = date(new Date(Date.now() + offer.days * 864e5).toISOString())
   const [email, setEmail] = useState(state.email ?? '')
   const [stage, setStage] = useState<'form' | 'paying' | 'done'>('form')
@@ -22,11 +25,16 @@ export default function Checkout({ state, onPaid, nav }: { state: SessionState; 
     setError('')
     setStage('paying')
     try {
-      const [next] = await Promise.all([api.checkout(state.id, email), sleep(1200)])
+      const [next] = await Promise.all([api.checkout(state.id, email, offer.amount), sleep(1200)])
       setStage('done')
       setTimeout(() => onPaid(next), 1100)
     } catch (err) {
       setStage('form')
+      if (err instanceof ApiError && err.status === 409 && err.offer) {
+        setOffer(err.offer)
+        setError(`${err.message}: ${price(err.offer.amount)}. Нажмите «Оплатить» ещё раз, чтобы подтвердить.`)
+        return
+      }
       setError((err as Error).message)
     }
   }

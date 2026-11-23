@@ -3,8 +3,7 @@
  * Доводит зависшие платежи: pending старше N минут (по умолчанию 10) — запрос оплаты упал между
  * списанием и подтверждением. Исход спрашивается у провайдера по ключу идемпотентности (Billing::reconcile).
  * Запуск: php app/cron/reconcile.php [--older-than=N]
- * На хостинге — каждые 10 минут:
- *   0,10,20,30,40,50 * * * * /opt/php8.5/bin/php /home/c/cv55478/iq.ozzy1986.com/app/cron/reconcile.php
+ * На хостинге — каждые 10 минут (строка cron — в docs/PLAN.md, рядом с calibrate и cleanup).
  */
 declare(strict_types=1);
 
