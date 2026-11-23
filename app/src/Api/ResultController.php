@@ -9,6 +9,7 @@ use Iq\Billing\AccessPolicy;
 use Iq\Http\HttpError;
 use Iq\Http\Request;
 use Iq\Infra\Time;
+use Iq\Result\Figures;
 use Iq\Scoring\Scorer;
 use Iq\Test\Categories;
 use Iq\Test\SessionLookup;
@@ -75,6 +76,7 @@ final readonly class ResultController
             'insights' => Scorer::insights($breakdown, $seconds, $total),
             'review' => Scorer::review($session->questions, $session->answers),
             'history' => $history,
+            'figures' => Figures::nearest($iq),
             'subscription' => $this->access->view($subscription)['subscription'],
         ];
     }

@@ -8,7 +8,7 @@ namespace Iq\Tests\Integration\Api;
 final class ResultTest extends ApiTestCase
 {
     private const RESULT_KEYS = [
-        'breakdown', 'correct', 'duration_sec', 'history', 'insights', 'iq',
+        'breakdown', 'correct', 'duration_sec', 'figures', 'history', 'insights', 'iq',
         'level', 'margin', 'percentile', 'review', 'subscription', 'total',
     ];
 
@@ -40,6 +40,8 @@ final class ResultTest extends ApiTestCase
         self::assertArrayHasKey('text', $level);
 
         self::assertTrue(self::boolAt(self::arrAt($result, 'subscription'), 'active'));
+        self::assertSame(\Iq\Result\Figures::nearest(self::intAt($result, 'iq')), $result['figures']);
+        self::assertCount(3, self::listAt($result, 'figures'));
     }
 
     public function testBreakdownHasFourCategoriesInDocumentedOrder(): void
