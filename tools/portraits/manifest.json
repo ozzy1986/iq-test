@@ -1,0 +1,482 @@
+{
+ "gogol": {
+  "name": "Николай Гоголь",
+  "file": "NV_Gogol.png",
+  "page": "https://commons.wikimedia.org/wiki/File:NV_Gogol.png",
+  "license": "Public domain",
+  "author": "Sergey Lvovich Levitsky",
+  "crop": [
+   0.5,
+   0.36,
+   0.58
+  ]
+ },
+ "rembrandt": {
+  "name": "Рембрандт",
+  "file": "Rembrandt_van_Rijn_-_Self-Portrait_-_Google_Art_Project.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Rembrandt_van_Rijn_-_Self-Portrait_-_Google_Art_Project.jpg",
+  "license": "Public domain",
+  "author": "Rembrandt",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "rachmaninoff": {
+  "name": "Сергей Рахманинов",
+  "file": "Sergei_Rachmaninoff_cph.3a40575.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sergei_Rachmaninoff_cph.3a40575.jpg",
+  "license": "Public domain",
+  "author": "Kubey-Rembrandt Studios (Philadephia, Pennsylvania)",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "chekhov": {
+  "name": "Антон Чехов",
+  "file": "Anton_Chekhov_1889.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Anton_Chekhov_1889.jpg",
+  "license": "Public domain",
+  "author": "V. Chekhovskii, Moscow",
+  "crop": [
+   0.5,
+   0.27,
+   0.45
+  ]
+ },
+ "pavlov": {
+  "name": "Иван Павлов",
+  "file": "Ivan_Pavlov_NLM3.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Ivan_Pavlov_NLM3.jpg",
+  "license": "Public domain",
+  "author": "Unknown author",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "tchaikovsky": {
+  "name": "Пётр Чайковский",
+  "file": "Tchaikovsky_by_Reutlinger_(cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tchaikovsky_by_Reutlinger_(cropped).jpg",
+  "license": "Public domain",
+  "author": "Émile Reutlinger",
+  "crop": [
+   0.5,
+   0.3,
+   0.55
+  ]
+ },
+ "lincoln": {
+  "name": "Абрахам Линкольн",
+  "file": "Abraham_Lincoln_O-77_matte_collodion_print.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Abraham_Lincoln_O-77_matte_collodion_print.jpg",
+  "license": "Public domain",
+  "author": "Alexander Gardner",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "picasso": {
+  "name": "Пабло Пикассо",
+  "file": "Pablo_picasso_1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Pablo_picasso_1.jpg",
+  "license": "Public domain",
+  "author": "Argentina. Revista Vea y Lea",
+  "crop": [
+   0.5,
+   0.42,
+   1.0
+  ]
+ },
+ "bach": {
+  "name": "Иоганн Себастьян Бах",
+  "file": "Johann_Sebastian_Bach.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Johann_Sebastian_Bach.jpg",
+  "license": "Public domain",
+  "author": "Elias Gottlob Haussmann",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "chopin": {
+  "name": "Фредерик Шопен",
+  "file": "Frederic_Chopin_photo.jpeg",
+  "page": "https://commons.wikimedia.org/wiki/File:Frederic_Chopin_photo.jpeg",
+  "license": "Public domain",
+  "author": "Louis-Auguste Bisson",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "dostoevsky": {
+  "name": "Фёдор Достоевский",
+  "file": "Vasily_Perov_-_Портрет_Ф.М.Достоевского_-_Google_Art_Project.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Vasily_Perov_-_%D0%9F%D0%BE%D1%80%D1%82%D1%80%D0%B5%D1%82_%D0%A4.%D0%9C.%D0%94%D0%BE%D1%81%D1%82%D0%BE%D0%B5%D0%B2%D1%81%D0%BA%D0%BE%D0%B3%D0%BE_-_Google_Art_Project.jpg",
+  "license": "Public domain",
+  "author": "Vasily Perov",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "lobachevsky": {
+  "name": "Николай Лобачевский",
+  "file": "Lobachevsky_03_crop.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Lobachevsky_03_crop.jpg",
+  "license": "Public domain",
+  "author": "Lev Kryukov",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "catherine2": {
+  "name": "Екатерина II",
+  "file": "Catherine_II_after_Roslin,_Rokotov_(1780s,_Kunsthistorisches_Museum).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Catherine_II_after_Roslin,_Rokotov_(1780s,_Kunsthistorisches_Museum).jpg",
+  "license": "Public domain",
+  "author": "After Alexander Roslin",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "napoleon": {
+  "name": "Наполеон Бонапарт",
+  "file": "Jacques-Louis_David_-_The_Emperor_Napoleon_in_His_Study_at_the_Tuileries_-_Google_Art_Project.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Jacques-Louis_David_-_The_Emperor_Napoleon_in_His_Study_at_the_Tuileries_-_Google_Art_Project.jpg",
+  "license": "Public domain",
+  "author": "Jacques-Louis David",
+  "crop": [
+   0.5,
+   0.205,
+   0.32
+  ]
+ },
+ "lermontov": {
+  "name": "Михаил Лермонтов",
+  "file": "Mikhail_lermontov.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Mikhail_lermontov.jpg",
+  "license": "Public domain",
+  "author": "Petr Zabolotskiy",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "churchill": {
+  "name": "Уинстон Черчилль",
+  "file": "Sir_Winston_Churchill_-_19086236948_(restored).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sir_Winston_Churchill_-_19086236948_(restored).jpg",
+  "license": "Public domain",
+  "author": "Unknown author",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "beethoven": {
+  "name": "Людвиг ван Бетховен",
+  "file": "Joseph_Karl_Stieler's_Beethoven_mit_dem_Manuskript_der_Missa_solemnis.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Joseph_Karl_Stieler%27s_Beethoven_mit_dem_Manuskript_der_Missa_solemnis.jpg",
+  "license": "Public domain",
+  "author": "Joseph Karl Stieler",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "mendeleev": {
+  "name": "Дмитрий Менделеев",
+  "file": "Dmitri_Mendeleev.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Dmitri_Mendeleev.jpg",
+  "license": "Public domain",
+  "author": "Unknown author",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "capablanca": {
+  "name": "Хосе Рауль Капабланка",
+  "file": "José_Raúl_Capablanca_1931.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Jos%C3%A9_Ra%C3%BAl_Capablanca_1931.jpg",
+  "license": "Public domain",
+  "author": "AnonymousUnknown author (Keystone-France)",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "pushkin": {
+  "name": "Александр Пушкин",
+  "file": "Orest_Kiprensky_-_Портрет_поэта_А.С.Пушкина_-_Google_Art_Project.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Orest_Kiprensky_-_%D0%9F%D0%BE%D1%80%D1%82%D1%80%D0%B5%D1%82_%D0%BF%D0%BE%D1%8D%D1%82%D0%B0_%D0%90.%D0%A1.%D0%9F%D1%83%D1%88%D0%BA%D0%B8%D0%BD%D0%B0_-_Google_Art_Project.jpg",
+  "license": "Public domain",
+  "author": "Orest Kiprensky",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "michelangelo": {
+  "name": "Микеланджело",
+  "file": "Michelangelo_Daniele_da_Volterra_(dettaglio).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Michelangelo_Daniele_da_Volterra_(dettaglio).jpg",
+  "license": "Public domain",
+  "author": "Attributed to Daniele da Volterra",
+  "crop": [
+   0.5,
+   0.4,
+   1.0
+  ]
+ },
+ "tolstoy": {
+  "name": "Лев Толстой",
+  "file": "Leo_Tolstoy_1908_Portrait_(3x4_cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Leo_Tolstoy_1908_Portrait_(3x4_cropped).jpg",
+  "license": "Public domain",
+  "author": "Sergei Prokudin-Gorskii",
+  "crop": [
+   0.5,
+   0.27,
+   0.5
+  ]
+ },
+ "kovalevskaya": {
+  "name": "Софья Ковалевская",
+  "file": "Sofja_Wassiljewna_Kowalewskaja_1.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Sofja_Wassiljewna_Kowalewskaja_1.jpg",
+  "license": "Public domain",
+  "author": "Unknown author",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "lomonosov": {
+  "name": "Михаил Ломоносов",
+  "file": "M.V._Lomonosov_by_L.Miropolskiy_after_G.C.Prenner_(1787,_RAN).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:M.V._Lomonosov_by_L.Miropolskiy_after_G.C.Prenner_(1787,_RAN).jpg",
+  "license": "Public domain",
+  "author": "After Georg Caspar Prenner",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "darwin": {
+  "name": "Чарльз Дарвин",
+  "file": "Charles_Darwin_seated_crop.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Charles_Darwin_seated_crop.jpg",
+  "license": "Public domain",
+  "author": "Charles_Darwin_seated.jpg: Henry Maull (1829–1914) and John Fox (1832–1907) (Mau",
+  "crop": [
+   0.5,
+   0.28,
+   0.55
+  ]
+ },
+ "curie": {
+  "name": "Мария Склодовская-Кюри",
+  "file": "Marie_Curie_c._1920s.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Marie_Curie_c._1920s.jpg",
+  "license": "Public domain",
+  "author": "Henri Manuel",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "galileo": {
+  "name": "Галилео Галилей",
+  "file": "Galileo_Galilei_(1564-1642)_RMG_BHC2700.tiff",
+  "page": "https://commons.wikimedia.org/wiki/File:Galileo_Galilei_(1564-1642)_RMG_BHC2700.tiff",
+  "license": "Public domain",
+  "author": "Justus Sustermans",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "shakespeare": {
+  "name": "Уильям Шекспир",
+  "file": "William_Shakespeare_by_John_Taylor,_edited.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:William_Shakespeare_by_John_Taylor,_edited.jpg",
+  "license": "Public domain",
+  "author": "Attributed to John Taylor",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "einstein": {
+  "name": "Альберт Эйнштейн",
+  "file": "Albert_Einstein_Head_cleaned.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Albert_Einstein_Head_cleaned.jpg",
+  "license": "Public domain",
+  "author": "Oren Jack Turner",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "tesla": {
+  "name": "Никола Тесла",
+  "file": "Tesla_circa_1890.jpeg",
+  "page": "https://commons.wikimedia.org/wiki/File:Tesla_circa_1890.jpeg",
+  "license": "Public domain",
+  "author": "Napoleon Sarony",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "mozart": {
+  "name": "Вольфганг Амадей Моцарт",
+  "file": "The_Mozart_Family_-_Wolfgang_Amadeus_Mozart_headshot.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:The_Mozart_Family_-_Wolfgang_Amadeus_Mozart_headshot.jpg",
+  "license": "Public domain",
+  "author": "Johann Nepomuk della Croce",
+  "crop": [
+   0.6,
+   0.42,
+   0.95
+  ]
+ },
+ "euler": {
+  "name": "Леонард Эйлер",
+  "file": "Leonhard_Euler_-_Jakob_Emanuel_Handmann_(Kunstmuseum_Basel).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Leonhard_Euler_-_Jakob_Emanuel_Handmann_(Kunstmuseum_Basel).jpg",
+  "license": "Public domain",
+  "author": "Jakob Emanuel Handmann",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "gauss": {
+  "name": "Карл Фридрих Гаусс",
+  "file": "Carl_Friedrich_Gauss_1840_by_Jensen.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Carl_Friedrich_Gauss_1840_by_Jensen.jpg",
+  "license": "Public domain",
+  "author": "Christian Albrecht Jensen",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "franklin": {
+  "name": "Бенджамин Франклин",
+  "file": "Joseph_Siffrein_Duplessis_-_Benjamin_Franklin_-_Google_Art_Project.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Joseph_Siffrein_Duplessis_-_Benjamin_Franklin_-_Google_Art_Project.jpg",
+  "license": "Public domain",
+  "author": "Joseph-Siffred Duplessis",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "ramanujan": {
+  "name": "Сриниваса Рамануджан",
+  "file": "Srinivasa_Ramanujan-Add._MS_a94_version2_(cropped).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Srinivasa_Ramanujan-Add._MS_a94_version2_(cropped).jpg",
+  "license": "CC BY 4.0",
+  "author": "Unknown author",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "leonardo": {
+  "name": "Леонардо да Винчи",
+  "file": "Francesco_Melzi_-_Portrait_of_Leonardo_(colour_correction).png",
+  "page": "https://commons.wikimedia.org/wiki/File:Francesco_Melzi_-_Portrait_of_Leonardo_(colour_correction).png",
+  "license": "Public domain",
+  "author": "Attributed to Francesco Melzi",
+  "crop": [
+   0.4,
+   0.42,
+   0.85
+  ]
+ },
+ "goethe": {
+  "name": "Иоганн Вольфганг Гёте",
+  "file": "Goethe_(Stieler_1828).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Goethe_(Stieler_1828).jpg",
+  "license": "Public domain",
+  "author": "Joseph Karl Stieler",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "fischer": {
+  "name": "Роберт Фишер",
+  "file": "Bobby_Fischer_1972.jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Bobby_Fischer_1972.jpg",
+  "license": "CC0",
+  "author": "Bert Verhoeff for Anefo",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "newton": {
+  "name": "Исаак Ньютон",
+  "file": "Portrait_of_Sir_Isaac_Newton,_1689_(brightened).jpg",
+  "page": "https://commons.wikimedia.org/wiki/File:Portrait_of_Sir_Isaac_Newton,_1689_(brightened).jpg",
+  "license": "Public domain",
+  "author": "Godfrey Kneller",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ },
+ "pascal": {
+  "name": "Блез Паскаль",
+  "file": "Blaise_Pascal_Versailles,_circa_1690.JPG",
+  "page": "https://commons.wikimedia.org/wiki/File:Blaise_Pascal_Versailles,_circa_1690.JPG",
+  "license": "Public domain",
+  "author": "unknown; a copy of the painting of François II Quesnel, which was made for Gérar",
+  "crop": [
+   0.5,
+   0.3,
+   0.7
+  ]
+ }
+}

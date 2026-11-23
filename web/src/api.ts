@@ -61,7 +61,7 @@ export type Preview = {
   teaser: { key: string; title: string; correct: number; total: number }
 }
 /** Историческая личность с популярной ретроспективной оценкой IQ (не измерение). */
-export type Figure = { name: string; years: string; field: string; iq: number }
+export type Figure = { name: string; years: string; field: string; iq: number; portrait: string | null }
 export type Result = {
   iq: number
   margin: number

@@ -76,7 +76,7 @@ final readonly class ResultController
             'insights' => Scorer::insights($breakdown, $seconds, $total),
             'review' => Scorer::review($session->questions, $session->answers),
             'history' => $history,
-            'figures' => Figures::nearest($iq),
+            'figures' => Figures::pick($iq, $session->id),
             'subscription' => $this->access->view($subscription)['subscription'],
         ];
     }
