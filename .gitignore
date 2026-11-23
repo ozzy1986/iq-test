@@ -25,3 +25,7 @@ tools/.phpunit.cache/
 public_html/assets/
 app/views/app.html
 tools/.phpstan-cache/
+
+# Гео-база DB-IP: сырой CSV и собранные .bin не храним в git (собираем локально, грузим на хостинг)
+tools/geo/raw/
+app/data/geo/*.bin
