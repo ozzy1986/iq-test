@@ -12,6 +12,6 @@ return static function (Router $r, Container $c): void {
     $r->post(
         '/api/collect',
         static fn (Request $q) => $c->get(CollectController::class)->collect($q),
-        ['limit' => ['collect', 30], 'max_body' => 16384],
+        ['max_body' => 16384],
     );
 };

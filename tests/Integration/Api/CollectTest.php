@@ -332,14 +332,12 @@ final class CollectTest extends ApiTestCase
         self::assertSame(403, $res->status);
     }
 
-    public function testRateLimitIsThirtyBatchesPerMinute(): void
+    public function testBatchesAreNotRateLimited(): void
     {
         $this->freezeClock();
-        for ($i = 0; $i < 30; $i++) {
+        for ($i = 0; $i < 40; $i++) {
             self::assertSame(204, $this->collect(self::batch())->status, "пачка $i");
         }
-        $res = $this->collect(self::batch());
-        self::assertSame(429, $res->status);
     }
 
     public function testBoundedNumberOfQueriesPerBatch(): void
@@ -348,8 +346,8 @@ final class CollectTest extends ApiTestCase
         $events = array_fill(0, 50, ['n' => 'click', 't' => 0, 'p' => ['id' => 'x']]);
         $before = $this->queries();
         $this->collect(self::batch(events: $events));
-        // +1 сам SHOW STATUS; лимит частоты — 1 запрос; приём — 4 (визит, продление, события, посетитель).
-        self::assertSame(1 + 1 + 4, $this->queries() - $before);
+        // +1 сам SHOW STATUS; лимита частоты нет; приём — 4 (визит, продление, события, посетитель).
+        self::assertSame(1 + 4, $this->queries() - $before);
     }
 
     private function queries(): int

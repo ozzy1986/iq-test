@@ -13,7 +13,6 @@ return static function (Router $r, Container $c): void {
     $r->post(
         '/api/sessions/{id}/checkout',
         static fn (Request $req): array|Response => $c->get(BillingController::class)->checkout($req),
-        ['limit' => ['checkout', 10]],
     );
     $r->post(
         '/api/sessions/{id}/subscription/cancel',

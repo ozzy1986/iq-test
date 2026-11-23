@@ -347,14 +347,4 @@ final class CheckoutEndpointTest extends MoneyTestCase
         self::assertSame('2026-12-30T12:00:00+00:00', $sub['current_period_end']);
         self::assertSame([39900], array_column($this->paymentRows($second), 'amount'));
     }
-
-    public function testCheckoutIsRateLimitedTo10PerMinute(): void
-    {
-        $id = $this->finishedInDb();
-        for ($i = 0; $i < 10; $i++) {
-            self::assertSame(200, $this->checkout($id)->status, "запрос $i");
-        }
-        self::assertSame(429, $this->checkout($id)->status);
-        self::assertCount(1, $this->provider->calls);
-    }
 }
