@@ -116,13 +116,25 @@ final class TestSessionRepositoryTest extends TestCase
         self::assertStringNotContainsString('"explain"', $json);
         self::assertStringNotContainsString('preview', $json);
 
-        $this->repo->markFinished($s->id, new \DateTimeImmutable('2026-11-22 18:05:00.250', new \DateTimeZone('UTC')), 20, 130, 5, 97, []);
+        $breakdown = [
+            'pattern' => ['correct' => 8, 'total' => 12], 'num' => ['correct' => 6, 'total' => 8],
+            'logic' => ['correct' => 4, 'total' => 5], 'verbal' => ['correct' => 2, 'total' => 5],
+        ];
+        $this->repo->markFinished($s->id, new \DateTimeImmutable('2026-11-22 18:05:00.250', new \DateTimeZone('UTC')), 20, 130, 5, 97, $breakdown);
         $finished = $this->repo->find($s->id);
         self::assertNotNull($finished);
         $state = $view->state($finished, null);
-        self::assertSame(['duration_sec' => 300, 'answered' => 0, 'total' => 30, 'categories' => ['Визуальные паттерны', 'Числовые закономерности', 'Логические выводы', 'Вербальная логика']], $state['preview'] ?? null);
+        self::assertSame([
+            'duration_sec' => 300, 'answered' => 0, 'total' => 30,
+            'categories' => ['Визуальные паттерны', 'Числовые закономерности', 'Логические выводы', 'Вербальная логика'],
+            'iq' => 130, 'margin' => 5, 'percentile' => 97,
+            'level' => ['title' => 'Очень высокий', 'text' => 'Вы справились почти со всеми заданиями, включая самые сложные. '
+                . 'Такой результат показывает около 2% людей.'],
+            'teaser' => ['key' => 'logic', 'title' => 'Логические выводы', 'correct' => 4, 'total' => 5],
+        ], $state['preview'] ?? null);
         $json = json_encode($state, JSON_THROW_ON_ERROR);
-        self::assertStringNotContainsString('"iq"', $json);
+        self::assertStringNotContainsString('"breakdown"', $json);
+        self::assertStringNotContainsString('"pattern"', $json);
         self::assertFalse($state['access']);
     }
 

@@ -9,7 +9,8 @@ use Iq\Billing\Subscription;
 
 /**
  * SessionState из docs/api.md — единственное место, где он собирается.
- * Верных ответов и результата здесь нет никогда: результат отдаётся только эндпоинтом /result после оплаты.
+ * Верных ответов здесь нет никогда. Из результата — только бесплатное превью (ResultPreview);
+ * полный отчёт отдаётся эндпоинтом /result после оплаты.
  */
 final readonly class SessionView
 {
@@ -34,13 +35,8 @@ final readonly class SessionView
             'lead_email' => $s->leadEmail,
         ];
         if ($s->isFinished()) {
-            // Превью для paywall: только то, что не раскрывает сам результат.
-            $out['preview'] = [
-                'duration_sec' => $s->durationSec(),
-                'answered' => count($s->answers),
-                'total' => count($s->questions),
-                'categories' => array_values(Categories::TITLES),
-            ];
+            // Одинаково с подпиской и без: платные данные живут только в /result, состояние их не несёт никогда.
+            $out['preview'] = ResultPreview::of($s);
         }
         return $out;
     }
