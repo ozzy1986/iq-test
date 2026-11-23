@@ -59,6 +59,8 @@ test('воронка: тест → бесплатный IQ → оплата → 
     })
   })
   const resultCalls: string[] = []
+  const shareCalls: string[] = []
+  page.on('request', (r) => { if (/\/api\/sessions\/[^/]+\/share$/.test(r.url()) && r.method() === 'POST') shareCalls.push(r.url()) })
   page.on('request', (r) => { if (/\/api\/sessions\/[^/]+\/result$/.test(r.url())) resultCalls.push(r.url()) })
   // Обычное прохождение не упирается в лимиты частоты и не получает 5xx.
   const bad: string[] = []
@@ -157,6 +159,7 @@ test('воронка: тест → бесплатный IQ → оплата → 
   // Личности — только с оценкой не дальше 15 пунктов; нет таких — раздела нет совсем.
   const figures = await (await page.request.get(page.url().replace(/^(https?:\/\/[^/]+)\/t\//, '$1/api/sessions/') + '/result')).json()
   await expect(page.locator('.person')).toHaveCount(figures.figures.length)
+  await expect(page.locator('.person-photo')).toHaveCount(figures.figures.filter((f: { portrait: string | null }) => f.portrait).length)
   await expect(page.getByText('рядом с оценками:')).toHaveCount(figures.figures.length ? 1 : 0)
   if (figures.figures.length) {
     await expect(page.locator('.person-iq').first()).toHaveText(/^IQ ≈ \d+$/)
@@ -170,10 +173,9 @@ test('воронка: тест → бесплатный IQ → оплата → 
   await expect(page.locator('.review details[open] .answer.ok')).toBeVisible()
   await expect(page.getByText('Пробный период', { exact: true })).toBeVisible()
 
-  // «Поделиться»: ссылка с сервера, без системного меню — копирование и уведомление.
-  const shared = page.waitForResponse((r) => /\/api\/sessions\/[^/]+\/share$/.test(r.url()) && r.request().method() === 'POST')
+  // «Поделиться»: ссылка создаётся заранее, при показе отчёта; без системного меню — копирование и уведомление.
+  await expect.poll(() => shareCalls.length).toBeGreaterThan(0) // ссылка уже создана, до нажатия
   await page.getByRole('button', { name: 'Поделиться результатом' }).click()
-  expect((await shared).status()).toBe(200)
   await expect(page.getByRole('status').filter({ hasText: 'Ссылка скопирована' })).toBeVisible()
   const copied = await page.evaluate(() => (window as unknown as { __copied: string }).__copied)
   expect(copied).toMatch(/^http:\/\/[^/]+\/s\/[\w-]{16}$/)

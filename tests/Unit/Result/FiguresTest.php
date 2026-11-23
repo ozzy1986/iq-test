@@ -9,7 +9,7 @@ use PHPUnit\Framework\TestCase;
 
 final class FiguresTest extends TestCase
 {
-    /** @return list<array{name: string, years: string, field: string, iq: int}> */
+    /** @return list<array{name: string, years: string, field: string, iq: int, portrait: string|null}> */
     private function all(): array
     {
         return Figures::all();
@@ -51,86 +51,96 @@ final class FiguresTest extends TestCase
     public function testEntriesHaveExactlyTheDocumentedKeys(): void
     {
         foreach ($this->all() as $figure) {
-            self::assertSame(['name', 'years', 'field', 'iq'], array_keys($figure));
+            self::assertSame(['name', 'years', 'field', 'iq', 'portrait'], array_keys($figure));
         }
     }
 
-    public function testNearestReturnsRequestedCount(): void
+    public function testPickReturnsRequestedCount(): void
     {
-        self::assertCount(3, Figures::nearest(120));
-        self::assertCount(1, Figures::nearest(120, 1));
-        self::assertCount(5, Figures::nearest(120, 5));
+        self::assertCount(3, Figures::pick(120, 'a'));
+        self::assertCount(1, Figures::pick(120, 'a', 1));
+        self::assertCount(5, Figures::pick(120, 'a', 5));
     }
 
-    public function testNearestReturnsAllWhenNIsLargerThanData(): void
+    public function testPickReturnsAllEligibleWhenNIsLargerThanData(): void
     {
         $near = array_filter($this->all(), static fn (array $p): bool => abs($p['iq'] - 120) <= Figures::MAX_DISTANCE);
-        self::assertCount(count($near), Figures::nearest(120, 10000));
+        self::assertCount(count($near), Figures::pick(120, 'a', 10000));
     }
 
-    public function testNearestWithZeroOrNegativeNReturnsEmpty(): void
+    public function testPickWithZeroOrNegativeNReturnsEmpty(): void
     {
-        self::assertSame([], Figures::nearest(120, 0));
-        self::assertSame([], Figures::nearest(120, -2));
+        self::assertSame([], Figures::pick(120, 'a', 0));
+        self::assertSame([], Figures::pick(120, 'a', -2));
+    }
+
+    public function testPickIsDeterministicForTheSameSeed(): void
+    {
+        self::assertSame(Figures::pick(130, 'session-1'), Figures::pick(130, 'session-1'));
+    }
+
+    public function testDifferentSeedsGiveDifferentSelections(): void
+    {
+        $sets = [];
+        for ($i = 0; $i < 40; $i++) {
+            $sets[implode('|', array_column(Figures::pick(130, "seed-$i"), 'name'))] = true;
+        }
+        self::assertGreaterThan(10, count($sets));
     }
 
     public function testResultIsSortedByIqAscending(): void
     {
-        $result = Figures::nearest(131, 8);
-        $iqs = array_column($result, 'iq');
-        $sorted = $iqs;
-        sort($sorted);
-        self::assertSame($sorted, $iqs);
-    }
-
-    public function testNearestPicksClosestByDistance(): void
-    {
-        // Фишер (187) отстоит от 188 на 1, Ньютон (190) — на 2.
-        self::assertSame('Роберт Фишер', Figures::nearest(188, 1)[0]['name']);
-    }
-
-    public function testTieBreaksByLowerIqFirst(): void
-    {
-        // 186 — ровно между Гёте (185) и Фишером (187): при равном расстоянии выигрывает меньший IQ.
-        self::assertSame('Иоганн Вольфганг Гёте', Figures::nearest(186, 1)[0]['name']);
-    }
-
-    public function testTieBreaksByNameWhenIqIsEqual(): void
-    {
-        // Несколько человек с IQ 120 на одинаковом расстоянии: порядок по имени.
-        $result = Figures::nearest(120, 2);
-        self::assertSame([120, 120], array_column($result, 'iq'));
-        $names = array_column($result, 'name');
-        $sorted = $names;
-        sort($sorted, SORT_STRING);
-        self::assertSame($sorted, $names);
+        for ($i = 0; $i < 20; $i++) {
+            $iqs = array_column(Figures::pick(131, "s$i", 8), 'iq');
+            $sorted = $iqs;
+            sort($sorted);
+            self::assertSame($sorted, $iqs);
+        }
     }
 
     public function testNobodyIsShownWhenNoEstimateIsWithinFifteenPoints(): void
     {
-        self::assertSame([], Figures::nearest(40, 3));
-        self::assertSame([], Figures::nearest(104, 3));
-        foreach (Figures::nearest(110, 10) as $p) {
-            self::assertLessThanOrEqual(Figures::MAX_DISTANCE, abs($p['iq'] - 110));
+        self::assertSame([], Figures::pick(40, 'a'));
+        self::assertSame([], Figures::pick(104, 'a'));
+    }
+
+    public function testAllPicksAreWithinFifteenPoints(): void
+    {
+        for ($iq = 105; $iq <= 210; $iq += 3) {
+            for ($i = 0; $i < 10; $i++) {
+                foreach (Figures::pick($iq, "s$i") as $p) {
+                    self::assertLessThanOrEqual(Figures::MAX_DISTANCE, abs($p['iq'] - $iq));
+                }
+            }
         }
     }
 
-    public function testExtremeHighIqReturnsHighestFigures(): void
-    {
-        $result = Figures::nearest(200, 3);
-        self::assertSame(['Роберт Фишер', 'Исаак Ньютон', 'Блез Паскаль'], array_column($result, 'name'));
-        self::assertSame([187, 190, 195], array_column($result, 'iq'));
-    }
-
-    public function testEveryIqFromOneTwelveToOneSixtyHasCloseFigure(): void
+    public function testEveryIqFromOneTwelveToOneSixtyHasThreeCandidates(): void
     {
         for ($iq = 112; $iq <= 160; $iq++) {
-            $closest = Figures::nearest($iq, 1)[0];
-            self::assertLessThanOrEqual(
-                8,
-                abs($closest['iq'] - $iq),
-                sprintf('для IQ %d ближайший — %s (%d)', $iq, $closest['name'], $closest['iq']),
-            );
+            self::assertCount(3, Figures::pick($iq, 'a'), "IQ $iq");
+        }
+    }
+
+    public function testPortraitFieldMatchesTheFilesInTheBuild(): void
+    {
+        $dir = dirname(__DIR__, 3) . '/web/public/figures';
+        foreach (Figures::PORTRAITS as $slug) {
+            self::assertContains($slug, Figures::slugs());
+            self::assertFileExists("$dir/$slug.webp");
+        }
+        foreach ($this->all() as $figure) {
+            self::assertTrue($figure['portrait'] === null || str_starts_with($figure['portrait'], '/figures/'));
+        }
+        self::assertSame(count(Figures::PORTRAITS), count(array_filter($this->all(), static fn (array $f): bool => $f['portrait'] !== null)));
+    }
+
+    public function testSlugsAreUniqueAscii(): void
+    {
+        $slugs = Figures::slugs();
+        self::assertSame(array_values(array_unique($slugs)), $slugs);
+        foreach ($slugs as $slug) {
+            self::assertMatchesRegularExpression('/^[a-z0-9]+$/', $slug);
         }
     }
 }

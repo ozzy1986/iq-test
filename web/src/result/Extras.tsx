@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react'
 import { track } from '../analytics'
 import { api, type Figure, type Result } from '../api'
+import { PORTRAIT_CREDITS } from './portraitCredits'
 
 /** Исторические личности с ближайшей «народной» оценкой IQ. Честно: это не измерения. */
 export function Figures({ items, iq }: { items: Figure[]; iq: number }) {
@@ -11,7 +12,9 @@ export function Figures({ items, iq }: { items: Figure[]; iq: number }) {
       <ul className="people">
         {items.map((f) => (
           <li key={f.name} className="person">
-            <span className="person-mark" aria-hidden="true">{f.name.charAt(0)}</span>
+            {f.portrait
+              ? <img className="person-photo" src={f.portrait} width={48} height={48} loading="lazy" decoding="async" alt="" />
+              : <span className="person-mark" aria-hidden="true">{f.name.charAt(0)}</span>}
             <span className="person-body">
               <b>{f.name}</b>
               <span>{f.field}, <span className="nowrap">{f.years}</span></span>
@@ -21,7 +24,30 @@ export function Figures({ items, iq }: { items: Figure[]; iq: number }) {
         ))}
       </ul>
       <p className="fineprint">Это популярные ретроспективные оценки, а не результаты измерений.</p>
+      <PortraitSources items={items} />
     </section>
+  )
+}
+
+/** Источники портретов: «Wikimedia Commons» и раскрывающийся список автор → лицензия → ссылка. */
+function PortraitSources({ items }: { items: Figure[] }) {
+  const rows = items.flatMap((f) => {
+    const c = f.portrait ? PORTRAIT_CREDITS[f.portrait] : undefined
+    return c ? [{ name: f.name, ...c }] : []
+  })
+  if (!rows.length) return null
+  return (
+    <details className="credits">
+      <summary>Портреты: Wikimedia Commons. Источники портретов</summary>
+      <ul>
+        {rows.map((r) => (
+          <li key={r.url}>
+            <a href={r.url} target="_blank" rel="noopener noreferrer">{r.name}</a>
+            {' — '}{r.author}, {r.license}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 
@@ -76,24 +102,29 @@ function useToast() {
 }
 
 /**
- * «Поделиться»: ссылка создаётся на сервере (идемпотентно), затем системное меню или копирование.
- * Запрос стартует уже на pointerdown: к click ссылка обычно готова, и браузер не теряет «жест пользователя»,
- * без которого navigator.share отказывает (Safari, встроенный браузер Telegram).
+ * «Поделиться»: ссылка создаётся на сервере (идемпотентно) сразу при показе отчёта и лежит в `ready`.
+ * Тогда navigator.share вызывается синхронно в обработчике клика — иначе строгие браузеры (iOS Safari,
+ * встроенный Telegram) теряют «жест пользователя» и отказывают. Если ссылка ещё не готова — ждём её, как раньше.
  */
 export function ShareButton({ id }: { id: string }) {
   const link = useRef<Promise<string> | null>(null)
+  const ready = useRef('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [manual, setManual] = useState('')
   const [toast, toastNode] = useToast()
 
   const prepare = () => {
-    link.current ??= api.share(id).then((s) => s.url).catch((e) => {
+    link.current ??= api.share(id).then((s) => (ready.current = s.url)).catch((e) => {
       link.current = null
       throw e
     })
     return link.current
   }
+
+  useEffect(() => {
+    prepare().catch(() => {}) // не вышло — повторим по нажатию и покажем ошибку там
+  }, [])
 
   const copy = async (url: string) => {
     try {
@@ -105,21 +136,29 @@ export function ShareButton({ id }: { id: string }) {
     }
   }
 
-  const share = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      const url = await prepare()
-      if (typeof navigator.share === 'function') {
-        try {
-          await navigator.share({ url, title: 'Мой результат IQ-теста' })
-          track('share_click', { method: 'native' })
-        } catch (e) {
-          if ((e as Error).name !== 'AbortError') await copy(url) // отказ системы, а не человек закрыл меню
-        }
-      } else {
-        await copy(url)
+  // Первый вызов navigator.share происходит до любого await: пока ссылка готова, жест пользователя не теряется.
+  const deliver = async (url: string) => {
+    if (typeof navigator.share === 'function') {
+      try {
+        await navigator.share({ url, title: 'Мой результат IQ-теста' })
+        track('share_click', { method: 'native' })
+      } catch (e) {
+        if ((e as Error).name !== 'AbortError') await copy(url) // отказ системы, а не человек закрыл меню
       }
+    } else {
+      await copy(url)
+    }
+  }
+
+  const share = async () => {
+    setError('')
+    if (ready.current) {
+      await deliver(ready.current)
+      return
+    }
+    setBusy(true)
+    try {
+      await deliver(await prepare())
     } catch (e) {
       setError((e as Error).message)
     }
@@ -128,7 +167,7 @@ export function ShareButton({ id }: { id: string }) {
 
   return (
     <>
-      <button className="btn btn-primary" data-track="share" onPointerDown={() => void prepare().catch(() => {})} onClick={share} disabled={busy}>
+      <button className="btn btn-primary" data-track="share" onPointerDown={() => { if (!ready.current) void prepare().catch(() => {}) }} onClick={share} disabled={busy}>
         <ShareIcon />{busy ? 'Готовим ссылку…' : 'Поделиться результатом'}
       </button>
       {manual && (

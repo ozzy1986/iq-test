@@ -40,8 +40,7 @@ final class ResultTest extends ApiTestCase
         self::assertArrayHasKey('text', $level);
 
         self::assertTrue(self::boolAt(self::arrAt($result, 'subscription'), 'active'));
-        self::assertSame(\Iq\Result\Figures::nearest(self::intAt($result, 'iq')), $result['figures']);
-        self::assertCount(3, self::listAt($result, 'figures'));
+        self::assertSame(\Iq\Result\Figures::pick(self::intAt($result, 'iq'), $id), $result['figures']);
     }
 
     public function testBreakdownHasFourCategoriesInDocumentedOrder(): void
