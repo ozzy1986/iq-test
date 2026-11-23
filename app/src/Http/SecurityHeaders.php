@@ -18,6 +18,9 @@ final readonly class SecurityHeaders
         'X-Frame-Options' => 'DENY',
     ];
 
+    /** Заголовки API, которые маршрут может задать сам (по умолчанию — закрытые). */
+    private const array ROUTE_MAY_OVERRIDE = ['Cache-Control', 'Cross-Origin-Resource-Policy'];
+
     public function __construct(private bool $https)
     {
     }
@@ -33,6 +36,10 @@ final readonly class SecurityHeaders
             'X-Robots-Tag' => 'noindex',
         ];
         foreach ($headers as $name => $value) {
+            // Публичная картинка превью (/api/share/*.png) сама задаёт кэш и разрешает встраивание на чужих сайтах.
+            if (in_array($name, self::ROUTE_MAY_OVERRIDE, true) && isset($response->headers[$name])) {
+                continue;
+            }
             $response = $response->withHeader($name, $value);
         }
         return $response;

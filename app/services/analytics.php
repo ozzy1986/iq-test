@@ -18,6 +18,7 @@ use Iq\Infra\Database;
 use Iq\Infra\Logger;
 use Iq\Page\PageController;
 use Iq\Page\PageMeta;
+use Iq\Share\ShareRepository;
 use Iq\Test\FirstQuestionToken;
 
 return static function (Container $c): void {
@@ -50,5 +51,6 @@ return static function (Container $c): void {
         $c->get(Logger::class),
         new PageMeta($c->get(Config::class)->origin),
         $c->get(FirstQuestionToken::class),
+        $c->get(ShareRepository::class),
     ));
 };
