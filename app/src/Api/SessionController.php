@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace Iq\Api;
 
 use Iq\Analytics\EventLog;
+use Iq\Analytics\QuestionTimings;
+use Iq\Analytics\VisitorCookie;
 use Iq\Billing\AccessPolicy;
 use Iq\Http\HttpError;
 use Iq\Http\Request;
@@ -36,6 +38,8 @@ final readonly class SessionController
         private EventLog $events,
         private CalibrationRepository $calibration,
         private Clock $clock,
+        private VisitorCookie $visitor,
+        private QuestionTimings $timings,
     ) {
     }
 
@@ -54,8 +58,9 @@ final readonly class SessionController
             questions: Generator::build(Rng::freshSeed()),
             answers: [],
         );
-        $this->db->transaction(function () use ($session): void {
-            $this->sessions->insert($session);
+        $visitorId = $this->visitor->read($request->cookies);
+        $this->db->transaction(function () use ($session, $visitorId): void {
+            $this->sessions->insert($session, $visitorId);
             $this->events->track('quiz_start', $session->id);
         });
         return Response::json($this->state($session), 201);
@@ -70,8 +75,10 @@ final readonly class SessionController
     /** @return array{answered: int, total: int} */
     public function answer(Request $request): array
     {
-        $option = Input::intInRange($request->json(), 'option', 0, 9);
-        return $this->db->transaction(function () use ($request, $option): array {
+        $body = $request->json();
+        $option = Input::intInRange($body, 'option', 0, 9);
+        $ms = self::activeMs($body);
+        return $this->db->transaction(function () use ($request, $option, $ms): array {
             $session = $this->lookup->forRequest($request, forUpdate: true);
             $question = $session->question($request->param('question_id'));
             if ($question === null || $option >= count($question['options'])) {
@@ -82,6 +89,7 @@ final readonly class SessionController
             }
             $answers = [...$session->answers, $question['id'] => $option];
             $this->sessions->saveAnswers($session->id, $answers);
+            $this->timings->add($session->id, $question['id'], $ms);
             return ['answered' => count($answers), 'total' => count($session->questions)];
         });
     }
@@ -115,6 +123,23 @@ final readonly class SessionController
             }
             return $this->state($session);
         });
+    }
+
+    /**
+     * Необязательное активное время на вопросе (docs/analytics.md, §4). Дробное округляем (браузерные таймеры
+     * дробные), диапазон обрезает QuestionTimings; не число — ошибка клиента.
+     *
+     * @param array<string, mixed> $body
+     */
+    private static function activeMs(array $body): ?int
+    {
+        $ms = $body['ms'] ?? null;
+        return match (true) {
+            $ms === null => null,
+            is_int($ms) => $ms,
+            is_float($ms) && is_finite($ms) => (int) round(max(0.0, min((float) QuestionTimings::MAX_MS, $ms))),
+            default => throw HttpError::unprocessable('Поле ms: ожидалось целое число миллисекунд'),
+        };
     }
 
     private function complete(TestSession $session): void

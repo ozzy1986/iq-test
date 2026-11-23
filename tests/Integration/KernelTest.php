@@ -51,10 +51,20 @@ final class KernelTest extends TestCase
     {
         $db = $this->app->get(Database::class);
         $tables = array_column($db->all('SELECT table_name AS t FROM information_schema.tables WHERE table_schema = DATABASE() ORDER BY t'), 't');
-        self::assertSame(['calibrations', 'events', 'payments', 'rate_limits', 'schema_migrations', 'subscriptions', 'test_sessions'], $tables);
+        // Подмножество, а не точный список: параллельные модули добавляют свои миграции и таблицы.
+        $expected = ['calibrations', 'events', 'payments', 'rate_limits', 'schema_migrations', 'subscriptions', 'test_sessions',
+            'visitors', 'visits', 'analytics_events', 'question_timings', 'experiment_assignments'];
+        foreach ($expected as $table) {
+            self::assertContains($table, $tables);
+        }
 
         $this->app->get(Migrator::class)->ensureUpToDate();  // второй прогон ничего не ломает
-        self::assertSame(['v' => 2], $db->one('SELECT MAX(version) AS v FROM schema_migrations'));  // номер последнего файла в app/migrations
+        $files = glob(dirname(__DIR__, 2) . '/app/migrations/*.sql') ?: [];
+        $latest = 0;
+        foreach ($files as $file) {
+            $latest = max($latest, (int) basename($file));  // «003_analytics.sql» → 3
+        }
+        self::assertSame(['v' => $latest], $db->one('SELECT MAX(version) AS v FROM schema_migrations'));  // номер последнего файла в app/migrations
     }
 
     public function testDatabaseSessionIsUtc(): void

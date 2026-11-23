@@ -104,4 +104,36 @@ final class BodyLimitTest extends TestCase
     {
         self::assertSame(200, $this->code('POST', []));
     }
+
+    /** @param array<string, mixed> $options */
+    private function codeOnRoute(array $options, string $body): int
+    {
+        $route = new Route('POST', '/x', '#^/x$#D', static fn () => null, $options);
+        $request = new Request('POST', '/x', ['content-length' => (string) strlen($body)], $body);
+        try {
+            return (new BodyLimit())->process($request, $route, static fn (): Response => Response::json(['ok' => true]))->status;
+        } catch (HttpError $e) {
+            return $e->status;
+        }
+    }
+
+    public function testRouteCanRaiseTheLimit(): void
+    {
+        self::assertSame(200, $this->codeOnRoute(['max_body' => 16384], str_repeat('a', 16384)));
+        self::assertSame(413, $this->codeOnRoute(['max_body' => 16384], str_repeat('a', 16385)));
+        self::assertSame(413, $this->codeOnRoute([], str_repeat('a', 4097)), 'без опции — общие 4 КБ');
+    }
+
+    public function testRouteLimitIsCheckedAgainstTheActualBodyToo(): void
+    {
+        $route = new Route('POST', '/x', '#^/x$#D', static fn () => null, ['max_body' => 100]);
+        $this->expectException(HttpError::class);
+        (new BodyLimit())->process(new Request('POST', '/x', ['content-length' => '10'], str_repeat('a', 101)), $route, static fn (): Response => Response::noContent());
+    }
+
+    public function testInvalidRouteLimitIsAProgrammingError(): void
+    {
+        $this->expectException(\LogicException::class);
+        $this->codeOnRoute(['max_body' => '16384'], '{}');
+    }
 }

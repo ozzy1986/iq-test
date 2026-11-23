@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use Iq\Analytics\EventLog;
+use Iq\Analytics\QuestionTimings;
+use Iq\Analytics\VisitorCookie;
 use Iq\Api\EventController;
 use Iq\Api\ResultController;
 use Iq\Api\SessionController;
@@ -25,6 +27,8 @@ return static function (Container $c): void {
         $c->get(EventLog::class),
         $c->get(CalibrationRepository::class),
         $c->get(Clock::class),
+        $c->get(VisitorCookie::class),
+        $c->get(QuestionTimings::class),
     ));
     $c->set(ResultController::class, static fn (Container $c) => new ResultController(
         $c->get(SessionLookup::class),

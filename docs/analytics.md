@@ -64,9 +64,28 @@ Origin проверяется как у всех POST. Пачку браузер
 | `paywall_view`, `checkout_view`, `checkout_submit`, `share_click` | — / `method` |
 | `js_error` | `msg` (≤ 128, без URL с query) |
 
+**Уточнения реализации** (бэкенд 4.1/4.3, `Iq\Analytics\Batch`, `Collector`):
+- Свойства из таблицы необязательны (`null`/нет — не пишутся); известное свойство с недопустимым значением
+  (`screen` не из списка, `pct` не 25/50/75/100, `click.id` не `[a-z0-9_]{1,48}`, `question_view.qid` не `q<число>`,
+  `n` не целое 0..1000, `share_click.method` не `[a-z0-9_]{1,24}`) — вся пачка 422. Свойства, которых нет в таблице, не сохраняются.
+- `n` события — строка `[a-z_]{1,24}` (иначе 422); подходящее по форме, но неизвестное имя — отбрасывается.
+- `events` — от 1 до 50. Пачка только из неизвестных событий — 204, ничего не пишется (визит не создаётся).
+- В `ctx` обязателен `path` (строка с `/`); остальные поля необязательны, но проверяются по типу
+  (`sw`/`sh` — целые 0..20000, `dpr` — число 0..10, `tz`/`lang` — строки ≤ 64, `wd` — bool, `utm` — только 5 ключей,
+  строки ≤ 64, `exp` — строки ≤ 16). Неизвестные ключи `ctx` и корня игнорируются (совместимость вперёд).
+- `path` визита и `p.path` хранятся без query и `#`; из `msg` ошибки вырезаются query и фрагменты URL.
+- `ref` → только хост в нижнем регистре; переход с нашего же хоста — не источник (`NULL`).
+- «Последний t» в формуле времени — наибольший `t` пачки; время события = приём − (max t − t).
+- «Другие UTM» обрывают визит, только если в пачке есть хоть одна непустая метка и набор отличается: после
+  перехода внутри приложения метки из адреса пропадают, и пачка без UTM продолжает текущий визит.
+- Строка `visitors` создаётся при первой пачке событий; назначение эксперимента может появиться раньше (при загрузке
+  страницы), поэтому внешних ключей между таблицами аналитики нет.
+- Тег `iq-exp` есть на странице всегда (без активных экспериментов — `content=""`). Если БД недоступна, варианты
+  считаются по хэшу без записи, страница отдаётся.
+
 ## 4. Время на вопрос
 
-`PUT /api/sessions/{id}/answers/{qid}` принимает необязательное `"ms": int` — активное время на вопросе
+`PUT /api/sessions/{id}/answers/{qid}` принимает необязательное `"ms": int` (дробное округляется, не число — 422) — активное время на вопросе
 (вкладка видима), накопленное браузером с последнего ответа на этот вопрос. Сервер обрезает в 0..600000
 и **прибавляет** к `question_timings(session_id, question_id).ms_active`, `answers_count += 1`. Без `ms` — только счётчик.
 Старые клиенты без `ms` работают как раньше.
@@ -82,12 +101,13 @@ Origin проверяется как у всех POST. Пачку браузер
 - `visitors(id CHAR(36) PK, first_seen, last_seen, is_bot TINYINT, first_visit_id)`
 - `visits(id BIGINT PK AI, visitor_id, started_at, last_at, landing_path VARCHAR(255), referrer_host VARCHAR(255) NULL, utm_source/medium/campaign/content/term VARCHAR(64) NULL, country CHAR(2) NULL, city VARCHAR(64) NULL, device ENUM('mobile','tablet','desktop'), os VARCHAR(16), browser VARCHAR(16), screen_w SMALLINT NULL, events INT)` — индексы `(visitor_id, last_at)`, `(started_at)`, `(utm_source, started_at)`
 - `analytics_events(id BIGINT PK AI, visit_id, visitor_id, at DATETIME(3), name VARCHAR(24), props JSON NULL)` — индексы `(at)`, `(visit_id, at)`, `(name, at)`
-- `question_timings(session_id, question_id VARCHAR(8), ms_active INT UNSIGNED, answers_count SMALLINT, PK(session_id, question_id))`
+- `question_timings(session_id, question_id VARCHAR(8), ms_active INT UNSIGNED, answers_count SMALLINT, PK(session_id, question_id))` — внешний ключ на `test_sessions` с `ON DELETE CASCADE`: тайминги удаляются вместе с прохождением
 - `experiment_assignments(visitor_id, experiment VARCHAR(32), variant VARCHAR(16), assigned_at, PK(visitor_id, experiment))`
 - `test_sessions.visitor_id CHAR(36) NULL` + индекс.
 - Сводки (4.6) — отдельной миграцией.
 
-Хранение: сырые `analytics_events` и `visits` — 180 дней (чистит `cron/cleanup.php`), сводки — бессрочно.
+Хранение: сырые `analytics_events` и `visits` — 180 дней (чистит `cron/cleanup.php`, `visits` — по `started_at`), сводки — бессрочно.
+`visitors` и `experiment_assignments` не чистятся: без них вернувшийся посетитель получил бы другой вариант.
 
 ## 7. Админка (4.7)
 
