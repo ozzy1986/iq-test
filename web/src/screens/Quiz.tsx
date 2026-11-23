@@ -1,14 +1,20 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { activeMs, screen, track } from '../analytics'
-import { api, sleep, type SessionState } from '../api'
-import { Matrix, OptionBody } from '../Figure'
+import { api, progress, sleep, type SessionState } from '../api'
+import { motionMs, reducedMotion } from '../motion'
+import { Progress, QuestionView, useOptionKeys } from '../QuestionView'
 import { Status, useTitle } from '../ui'
 
 const STEPS = ['Проверяем ответы', 'Считаем баллы по четырём навыкам', 'Собираем отчёт']
-const LETTERS = 'ABCDEF'
-const KEYS = ['123456', 'abcdef', 'фисвуа'] // цифры и буквы A–F в обеих раскладках
 
-export default function Quiz({ state, onFinished }: { state: SessionState; onFinished: (s: SessionState) => void }) {
+type Props = {
+  state: SessionState
+  onFinished: (s: SessionState) => void
+  /** Тест открылся «превращением» главной: где был блок задания (px от верха окна) — оттуда он и доезжает. */
+  enterTop?: number
+}
+
+export default function Quiz({ state, onFinished, enterTop }: Props) {
   const { questions } = state
   const [answers, setAnswers] = useState(state.answers)
   const [index, setIndex] = useState(() => {
@@ -19,6 +25,7 @@ export default function Quiz({ state, onFinished }: { state: SessionState; onFin
   const [error, setError] = useState('')
   const [analyzing, setAnalyzing] = useState(false)
   const heading = useRef<HTMLHeadingElement>(null)
+  const block = useRef<HTMLDivElement>(null)
   const mounted = useRef(false)
   const spent = useRef<Record<string, number>>({}) // накопленное активное время по вопросам
   const mark = useRef(0)
@@ -31,10 +38,21 @@ export default function Quiz({ state, onFinished }: { state: SessionState; onFin
   // При смене вопроса переводим фокус на формулировку: скринридер читает новый вопрос,
   // а клавиатурный фокус не остаётся на исчезнувшей кнопке.
   useEffect(() => {
-    if (mounted.current) heading.current?.focus({ preventScroll: true })
+    if (mounted.current || enterTop !== undefined) heading.current?.focus({ preventScroll: true })
     mounted.current = true
     scrollTo(0, 0)
-  }, [index])
+  }, [index]) // enterTop важен только при первом показе
+
+  // Режим фокуса (FLIP): блок задания стоял на главной ниже заголовка; после перехода он рисуется сверху и
+  // плавно доезжает с прежнего места — только transform, без скачка вёрстки.
+  useLayoutEffect(() => {
+    const el = block.current
+    if (enterTop === undefined || !el || reducedMotion() || typeof el.animate !== 'function') return
+    scrollTo(0, 0)
+    const dy = enterTop - el.getBoundingClientRect().top
+    if (Math.abs(dy) > 1)
+      el.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], { duration: motionMs() * 1.4, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' })
+  }, []) // один раз, при входе
 
   useEffect(() => screen('quiz'), [])
   useEffect(() => {
@@ -74,6 +92,7 @@ export default function Quiz({ state, onFinished }: { state: SessionState; onFin
     setAnswers(next)
     try {
       await api.answer(state.id, q.id, option, takeMs(q.id))
+      progress.set({ id: state.id, status: 'started', answered: Object.keys(next).length, total: questions.length })
       await sleep(220) // дать увидеть выбранный вариант
       if (!last) setIndex(index + 1)
       else if (questions.every((x) => x.id in next)) return finish()
@@ -84,50 +103,16 @@ export default function Quiz({ state, onFinished }: { state: SessionState; onFin
     setBusy(false)
   }
 
-  // Клавиши 1–4 и A–D на десктопе.
-  const chooseRef = useRef(choose)
-  chooseRef.current = choose
-  const optionCount = useRef(0)
-  optionCount.current = q.options.length
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (e.ctrlKey || e.metaKey || e.altKey) return
-      const key = e.key.toLowerCase()
-      const option = KEYS.map((row) => row.indexOf(key)).find((i) => i >= 0)
-      if (option !== undefined && option < optionCount.current) chooseRef.current(option)
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  }, [])
+  useOptionKeys(q.options.length, choose)
 
   if (analyzing) return <Analyzing />
 
-  const visual = !!q.options[0].fig
   return (
-    <main className="screen quiz">
-      <div className="progress-row">
-        <button className="link-btn" data-track="back" onClick={() => setIndex(index - 1)} disabled={index === 0 || busy}>← Назад</button>
-        <span className="muted" aria-live="polite">Вопрос {index + 1} из {questions.length}</span>
-      </div>
-      <div className="progress" role="progressbar" aria-label="Прогресс теста" aria-valuemin={0}
-        aria-valuemax={questions.length} aria-valuenow={index}>
-        <div style={{ width: `${(index / questions.length) * 100}%` }} />
-      </div>
-
-      <div className="question" key={q.id}>
-        <p className="chip chip-accent">{q.category}</p>
-        <h1 className="prompt" ref={heading} tabIndex={-1}>{q.prompt}</h1>
-        {q.series && <p className="series">{q.series}</p>}
-        {q.figure && <Matrix figure={q.figure} />}
-        <div className={visual ? 'options options-visual' : 'options'} role="group" aria-label="Варианты ответа">
-          {q.options.map((option, i) => (
-            <button key={i} data-track="answer" className={'option' + (chosen === i ? ' selected' : '')} onClick={() => choose(i)}
-              aria-pressed={chosen === i} aria-label={option.fig ? `Вариант ${LETTERS[i]}` : undefined} disabled={busy}>
-              <i aria-hidden="true">{LETTERS[i]}</i>
-              <OptionBody option={option} />
-            </button>
-          ))}
-        </div>
+    <main className={'screen quiz' + (enterTop !== undefined ? ' entered' : '')}>
+      <div className="quiz-block" ref={block}>
+        <Progress index={index} total={questions.length}
+          left={<button className="link-btn" data-track="back" onClick={() => setIndex(index - 1)} disabled={index === 0 || busy}>← Назад</button>} />
+        <QuestionView key={q.id} q={q} chosen={chosen} busy={busy} onChoose={choose} level={1} headingRef={heading} />
       </div>
 
       {error && <p className="alert-error" role="alert">{error}</p>}

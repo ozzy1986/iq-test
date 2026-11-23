@@ -22,9 +22,16 @@ async function shot(page: Page, name: string) {
   await page.screenshot({ path: `test-results/screens/${test.info().project.name}-${name}.png`, fullPage: true })
 }
 
+/**
+ * Dev-сервер Vite отдаёт свой index.html без PHP: вставленного первого задания нет, и главная показывает
+ * запасной путь — кнопку «Начать тест» на месте задания (прохождение создаётся по клику). Путь с заданием на
+ * первом экране и «превращением» проверяет prod.spec.ts на боевой сборке.
+ */
 async function startTest(page: Page) {
   await page.goto('/')
-  await page.locator('main').getByRole('button', { name: 'Начать тест' }).first().click()
+  await page.locator('#test').getByRole('button', { name: 'Начать тест' }).click()
+  await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}$/)
+  await expect(page.getByRole('button', { name: '← Назад' })).toBeVisible()
   await expect(page.getByText(`Вопрос 1 из ${TOTAL}`)).toBeVisible()
 }
 
@@ -46,7 +53,7 @@ test('воронка: тест → paywall → оплата → результа
   await expectNoHorizontalScroll(page)
   await expectTouchTargets(page)
 
-  await page.locator('main').getByRole('button', { name: 'Начать тест' }).first().click()
+  await page.locator('#test').getByRole('button', { name: 'Начать тест' }).click()
   await expect(page).toHaveURL(/\/t\/[0-9a-f-]{36}$/)
   await expectTouchTargets(page)
 

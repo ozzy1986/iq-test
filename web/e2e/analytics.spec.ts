@@ -44,7 +44,8 @@ test('трекер: пачки по контракту, UTM, экспериме�
 
   await page.goto('/?utm_source=tg&utm_campaign=launch')
   await page.evaluate(() => scrollTo(0, document.documentElement.scrollHeight))
-  await page.locator('main').getByRole('button', { name: 'Начать тест' }).first().click()
+  await page.locator('#test').getByRole('button', { name: 'Начать тест' }).click()
+  await expect(page.getByRole('button', { name: '← Назад' })).toBeVisible()
   await expect(page.getByText('Вопрос 1 из 30')).toBeVisible()
   await page.waitForTimeout(400)
   await page.locator('.option').first().click()
@@ -65,7 +66,7 @@ test('трекер: пачки по контракту, UTM, экспериме�
 
   const events = batches.flatMap((b) => b.events)
   const names = new Set(events.map((e) => e.n))
-  for (const n of ['page_view', 'screen_view', 'question_view', 'click', 'scroll_depth', 'js_error'])
+  for (const n of ['page_view', 'screen_view', 'question_view', 'click', 'scroll_depth', 'js_error', 'focus_enter'])
     expect(names, n).toContain(n)
 
   for (const b of batches) {

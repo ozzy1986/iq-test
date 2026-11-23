@@ -14,6 +14,10 @@ export function Status({ title, text, action, children }: {
   action?: { label: string; onClick: () => void }
   children?: ReactNode
 }) {
+  // Экраны-состояния с заголовком («Тест не найден», «Не удалось открыть отчёт») называют и вкладку.
+  useEffect(() => {
+    if (title) document.title = `${title} — IQ-тест`
+  }, [title])
   return (
     <main className="screen center" aria-live="polite">
       {children ?? (!title && <div className="spinner" role="status" aria-label="Загрузка" />)}

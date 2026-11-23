@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Iq\Tests\Integration\Page;
 
 use Iq\Analytics\VisitorCookie;
+use Iq\Billing\Plan;
 use Iq\Container;
 use Iq\Experiments\Assigner;
 use Iq\Experiments\Registry;
@@ -17,6 +18,9 @@ use Iq\Infra\Database;
 use Iq\Infra\Logger;
 use Iq\Infra\Migrator;
 use Iq\Page\PageController;
+use Iq\Page\PageMeta;
+use Iq\Test\FirstQuestionToken;
+use Iq\Test\Generator;
 use Iq\Tests\FrozenClock;
 use Iq\Tests\TestApp;
 use PHPUnit\Framework\TestCase;
@@ -53,6 +57,8 @@ final class PageControllerTest extends TestCase
             $assigner,
             $this->app->get(SecurityHeaders::class),
             $this->app->get(Logger::class),
+            new PageMeta('https://iq.example'),
+            $this->app->get(FirstQuestionToken::class),
         );
     }
 
@@ -94,11 +100,77 @@ final class PageControllerTest extends TestCase
         self::assertSame([['visitor_id' => $visitor, 'experiment' => 'smoke', 'variant' => $expected, 'assigned_at' => '2026-11-22 12:00:00.000']], $this->assignments());
     }
 
-    public function testMetaIsInsertedRightBeforeTheEndOfHeadAndNothingElseChanges(): void
+    public function testHeadGetsPageMetaThenExperimentsThenTheFirstQuestionAndTheBodyIsUntouched(): void
     {
         $res = $this->get([$this->cookieName() => self::VISITOR]);
         $meta = '<meta name="iq-exp" content="' . self::meta($res) . '">';
-        self::assertSame(str_replace('</head>', $meta . '</head>', self::TEMPLATE), $res->body);
+        self::assertSame(1, preg_match('#^(.*)' . preg_quote($meta, '#') . '(<script type="application/json" id="iq-first">[^<]*</script>)</head>(.*)$#s', $res->body, $m));
+        self::assertStringContainsString('<meta property="og:image" content="https://iq.example/og.png">', $m[1], 'мета-теги PageMeta — раньше вариантов');
+        self::assertSame('<body><div id="root"></div></body></html>', $m[3]);
+    }
+
+    public function testServedPageHasOneTitleOgImageAndOnlyTheHomeIsIndexable(): void
+    {
+        foreach (['/' => 'index,follow', '/t/6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b' => 'noindex', '/admin' => 'noindex'] as $path => $robots) {
+            $res = $this->controller()->handle(new Request('GET', $path, ['user-agent' => self::UA]));
+            self::assertSame(1, substr_count($res->body, '<title>'), "$path: ровно один title");
+            self::assertSame(1, substr_count($res->body, 'property="og:image"'), $path);
+            self::assertSame(1, substr_count($res->body, 'name="robots"'), "$path: один тег robots");
+            self::assertStringContainsString('<meta name="robots" content="' . $robots . '">', $res->body, $path);
+        }
+    }
+
+    /** @return array{token: string, question: array<string, mixed>, offer: array<string, mixed>} */
+    private static function first(Response $res): array
+    {
+        self::assertSame(1, preg_match_all('#<script type="application/json" id="iq-first">([^<]*)</script>#', $res->body, $m), 'ровно один блок первого задания');
+        /** @var array{token: string, question: array<string, mixed>, offer: array<string, mixed>} */
+        return json_decode($m[1][0], true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function testHomeEmbedsThePublicFirstQuestionAndAnOpaqueTokenForIt(): void
+    {
+        $res = $this->get([$this->cookieName() => self::VISITOR]);
+        $first = self::first($res);
+        $seed = $this->app->get(FirstQuestionToken::class)->open($first['token']);
+        self::assertNotNull($seed, 'токен открывается ключом сервера');
+        self::assertStringNotContainsString((string) $seed, $res->body, 'seed в страницу не попадает');
+        self::assertSame(Generator::publicQuestions([Generator::build($seed)[0]])[0], $first['question']);
+        self::assertSame('q1', $first['question']['id']);
+        foreach (['"correct"', '"explain"', '"kind"', '"cat"', '"difficulty"'] as $secret) {
+            self::assertStringNotContainsString($secret, $res->body, "в странице нет $secret");
+        }
+        self::assertSame(['plan' => Plan::toArray(), 'questions' => 30, 'minutes' => 15], $first['offer']);
+        self::assertSame([], $this->app->get(Database::class)->all('SELECT id FROM test_sessions'), 'просмотр главной не создаёт прохождение');
+    }
+
+    public function testEveryLoadGetsAFreshTest(): void
+    {
+        $tokens = $this->app->get(FirstQuestionToken::class);
+        $a = $tokens->open(self::first($this->get([$this->cookieName() => self::VISITOR]))['token']);
+        $b = $tokens->open(self::first($this->get([$this->cookieName() => self::VISITOR]))['token']);
+        self::assertNotSame($a, $b);
+    }
+
+    public function testBotsAdminAndDeepLinksGetNoFirstQuestion(): void
+    {
+        $bot = $this->get([$this->cookieName() => self::VISITOR], 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)');
+        self::assertSame(200, $bot->status);
+        self::assertStringNotContainsString('iq-first', $bot->body, 'бот видит лендинг без задания');
+        foreach (['/admin', '/t/6f1c2b8e-4d3a-4e5f-9a7b-1c2d3e4f5a6b'] as $path) {
+            self::assertStringNotContainsString('iq-first', $this->controller()->handle(new Request('GET', $path, ['user-agent' => self::UA]))->body, $path);
+        }
+    }
+
+    public function testDataBlockCannotBeClosedByTheContent(): void
+    {
+        $block = PageController::dataBlock(['prompt' => "</script><script>alert(1)</script><!-- & 'x' \"y\" Ё"]);
+        self::assertSame(1, substr_count(strtolower($block), '</script'), 'только закрывающий тег блока');
+        self::assertStringNotContainsString('<!--', $block);
+        self::assertStringNotContainsString('<script>', $block);
+        self::assertStringEndsWith('</script>', $block);
+        $json = substr($block, strlen('<script type="application/json" id="iq-first">'), -strlen('</script>'));
+        self::assertSame(['prompt' => "</script><script>alert(1)</script><!-- & 'x' \"y\" Ё"], json_decode($json, true));
     }
 
     public function testAdminPagesIssueNoVisitorCookieAndNoAssignmentAndAreNoindex(): void
@@ -109,7 +181,7 @@ final class PageControllerTest extends TestCase
             self::assertArrayNotHasKey('Set-Cookie', $res->headers, "$path: посетителем админ не становится");
             self::assertSame('noindex', $res->headers['X-Robots-Tag'] ?? null, $path);
             self::assertStringContainsString("script-src 'self'", $res->headers['Content-Security-Policy'] ?? '');
-            self::assertStringContainsString('<meta name="robots" content="noindex">', $res->body);
+            self::assertSame(1, substr_count($res->body, '<meta name="robots" content="noindex">'), 'noindex — один тег от PageMeta');
         }
         self::assertSame([], $this->assignments());
 
@@ -118,7 +190,6 @@ final class PageControllerTest extends TestCase
             $res = $this->controller()->handle(new Request('GET', $path, ['user-agent' => self::UA]));
             self::assertArrayHasKey('Set-Cookie', $res->headers, $path);
             self::assertArrayNotHasKey('X-Robots-Tag', $res->headers, $path);
-            self::assertStringNotContainsString('name="robots"', $res->body, $path);
         }
     }
 
@@ -223,6 +294,8 @@ final class PageControllerTest extends TestCase
             new Assigner(new Registry(), $this->app->get(Database::class), $this->app->get(Clock::class)),
             new SecurityHeaders(false),
             $this->app->get(Logger::class),
+            new PageMeta('http://localhost'),
+            $this->app->get(FirstQuestionToken::class),
         );
         self::assertStringStartsWith('iq_v=', $controller->handle(new Request('GET', '/'))->headers['Set-Cookie'] ?? '');
     }

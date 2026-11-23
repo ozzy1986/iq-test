@@ -110,6 +110,13 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export type Offer = { plan: Plan; questions: number; minutes: number }
 let planRequest: Promise<Offer> | undefined
+/** Тариф уже пришёл со страницей (блок первого задания) — повторно спрашивать сервер не нужно. */
+export const seedPlan = (offer: Offer) => {
+  planRequest ??= Promise.resolve(offer)
+}
+
+/** Ответ на первое задание с главной: прохождение создаётся вместе с ним (docs/api.md, POST /api/sessions). */
+export type FirstAnswer = { token: string; option: number; ms?: number }
 
 export const api = {
   /** Тариф запрашивается один раз за визит: цена на всех экранах берётся с сервера. */
@@ -118,7 +125,7 @@ export const api = {
     throw e
   })),
   /** Профиль (подписка и история) сервер берёт из своей cookie или выдаёт новый — клиент его не знает. */
-  create: () => request<SessionState>('POST', '/sessions'),
+  create: (first?: FirstAnswer) => request<SessionState>('POST', '/sessions', first ? { first } : undefined),
   get: (id: string) => request<SessionState>('GET', `/sessions/${id}`),
   /** ms — активное время на вопросе (docs/analytics.md §4); бэкенд без поддержки лишнее поле игнорирует. */
   answer: (id: string, qid: string, option: number, ms?: number) =>
@@ -157,6 +164,16 @@ export const saved = {
   set: (id: string | null) => write(KEY, id),
 }
 write('iq.profile', null) // профиль из прежней версии больше не нужен: его заменила cookie
+
+/** Где человек остановился в прохождениях этого визита: главная показывает «Продолжить» без запроса к API. */
+export type Progress = { id: string; status: SessionState['status']; answered: number; total: number }
+const known = new Map<string, Progress>()
+export const progress = {
+  get: (id: string) => known.get(id),
+  set: (p: Progress) => void known.set(p.id, p),
+  of: (s: SessionState): Progress =>
+    ({ id: s.id, status: s.status, answered: Object.keys(s.answers).length, total: s.questions.length }),
+}
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))
 export const isEmail = (value: string) => /^[^@\s]+@[^@\s]+\.[^@\s]{2,}$/.test(value.trim())

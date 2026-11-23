@@ -13,6 +13,7 @@ use Iq\Container;
 use Iq\Infra\Clock;
 use Iq\Infra\Database;
 use Iq\Scoring\CalibrationRepository;
+use Iq\Test\FirstQuestionToken;
 use Iq\Test\SessionLookup;
 use Iq\Test\SessionView;
 use Iq\Test\TestSessionRepository;
@@ -29,6 +30,7 @@ return static function (Container $c): void {
         $c->get(Clock::class),
         $c->get(VisitorCookie::class),
         $c->get(QuestionTimings::class),
+        $c->get(FirstQuestionToken::class),
     ));
     $c->set(ResultController::class, static fn (Container $c) => new ResultController(
         $c->get(SessionLookup::class),

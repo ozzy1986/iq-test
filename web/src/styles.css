@@ -36,6 +36,8 @@
   --column: 600px;
   --gutter: 20px;
   --header-h: 60px;
+  /* Затухание главной при переходе в тест (читает и скрипт, motion.ts). */
+  --focus-ms: 280ms;
 }
 
 * { box-sizing: border-box; }
@@ -88,7 +90,11 @@ h1:focus { outline: none; }
   letter-spacing: -0.02em; color: var(--text); text-decoration: none; min-height: 44px; }
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
   background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; letter-spacing: 0; }
-.btn.nav-cta { display: none; }
+.btn.nav-cta { width: auto; min-height: 44px; padding: 8px 18px; font-size: 14px;
+  opacity: 0; visibility: hidden; transform: translateY(-4px);
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s, background 0.15s var(--ease); }
+.btn.nav-cta.shown { opacity: 1; visibility: visible; transform: none;
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s, background 0.15s var(--ease); }
 
 .site-footer { border-top: 1px solid rgba(18, 20, 15, 0.06); padding-bottom: env(safe-area-inset-bottom); }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
@@ -142,13 +148,25 @@ h1:focus { outline: none; }
 .fig { width: 100%; aspect-ratio: 1; color: var(--text); display: block; }
 .fig-missing { color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-sm); }
 
-/* ---- лендинг ---- */
-.landing { gap: 40px; padding-top: 36px; }
-.hero { align-items: center; text-align: center; gap: 18px !important; }
-.hero .chip { align-self: center; }
-.hero-art { display: grid; grid-template-columns: repeat(4, 58px); gap: 10px; margin: 6px 0; }
-.hero-art .fig { background: var(--bg-elev); border: 1px solid var(--border); border-radius: 14px; padding: 9px; color: var(--accent); }
-.hero-art .fig-missing { background: var(--accent-soft); border-color: transparent; }
+/* ---- главная: тест на первом экране ---- */
+.landing { gap: 12px; padding-top: 14px; }
+.hero { align-items: center; text-align: center; gap: 2px !important; }
+.landing .title-hero { font-size: clamp(30px, 8.4vw, 46px); line-height: 1.1; }
+.trust { min-height: 24px; font-size: 14px; line-height: 24px; color: var(--text-muted); white-space: nowrap; overflow: hidden;
+  text-overflow: ellipsis; max-width: 100%; }
+.trust-link { padding: 10px 12px; margin: -10px 0; min-height: 44px; background: none; border: 0; border-radius: var(--radius-pill);
+  color: var(--accent); cursor: pointer; }
+@media (hover: hover) { .trust-link:hover { background: var(--accent-soft); } }
+.start-hint { font-size: 14px; color: var(--text-faint); }
+.start-card .btn { margin-top: 4px; }
+.fade-away { transition: opacity var(--focus-ms) var(--ease), transform var(--focus-ms) var(--ease); }
+.landing.leaving .fade-away { opacity: 0; transform: translateY(-10px); pointer-events: none; }
+.below { display: flex; flex-direction: column; gap: 40px; margin-top: 28px; }
+.faq { gap: 8px !important; }
+.faq h2 { margin-bottom: 6px; }
+.faq details p { font-size: 15px; color: var(--text-muted); }
+.faq summary { font-weight: 500; }
+.screen.entered { animation: none; }
 .cta-block { display: flex; flex-direction: column; gap: 10px; width: 100%; }
 .facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
 .facts li { display: flex; flex-direction: column; align-items: center; padding: 14px 8px; background: var(--bg-elev);
@@ -166,19 +184,23 @@ h1:focus { outline: none; }
 
 /* ---- тест ---- */
 .quiz { gap: 12px; padding-top: 12px; }
-.progress-row { display: flex; align-items: center; justify-content: space-between; font-size: 15px; }
+.quiz-block { display: flex; flex-direction: column; gap: 6px; }
+.progress-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px; }
 .progress { height: 6px; background: var(--bg-soft); border-radius: 3px; overflow: hidden; }
 .progress div { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s var(--ease); }
-.question { display: flex; flex-direction: column; gap: 16px; margin-top: 12px; animation: rise 0.2s var(--ease); }
+.question { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; animation: rise 0.2s var(--ease);
+  /* Клетка матрицы и фигуры вариантов подстраиваются под высоту экрана: на телефоне задание помещается целиком. */
+  --cell: clamp(44px, calc((100svh - 480px) / 4.6), 88px); }
 .prompt { font-size: clamp(22px, 5.6vw, 28px); line-height: 1.22; }
 .series { padding: 18px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
   font-size: clamp(22px, 6.4vw, 28px); font-weight: 500; letter-spacing: 0.01em; text-align: center; }
 .series.sm { font-size: 18px; padding: 10px; }
-.matrix { display: grid; gap: 8px; width: 100%; margin: 0 auto; padding: 12px; background: var(--bg-elev);
+.matrix { max-width: calc(var(--cols) * var(--cell, 88px) + 24px);
+  display: grid; gap: 8px; width: 100%; margin: 0 auto; padding: 12px; background: var(--bg-elev);
   border: 1px solid var(--border); border-radius: var(--radius); }
 .matrix .fig { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px; }
 .matrix .fig-missing { background: var(--accent-soft); border-color: transparent; }
-.matrix-sm { gap: 5px; padding: 8px; margin: 0 16px 14px !important; }
+.matrix-sm { --cell: 60px; gap: 5px; padding: 8px; margin: 0 16px 14px !important; }
 .matrix-sm .fig { padding: 3px; border-radius: 7px; }
 .options { display: flex; flex-direction: column; gap: 10px; }
 .options-visual { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
@@ -190,7 +212,7 @@ h1:focus { outline: none; }
 .option i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
   background: var(--bg-soft); color: var(--text-muted); font-style: normal; font-weight: 500; font-size: 13px;
   transition: background 0.15s var(--ease), color 0.15s var(--ease); }
-.option .fig { width: 58px; margin: 0 auto; }
+.option .fig { width: clamp(36px, calc(var(--cell, 88px) * 0.66), 58px); margin: 0 auto; }
 .option:disabled { cursor: default; }
 .option:active:not(:disabled) { transform: scale(0.99); }
 @media (hover: hover) { .option:hover:not(:disabled) { border-color: var(--accent); box-shadow: var(--shadow-soft); } }
@@ -316,15 +338,23 @@ details > :not(summary) { margin: 0 16px 14px; }
 @media (min-width: 640px) {
   :root { --gutter: 24px; --header-h: 64px; }
   .screen { padding-top: 44px; padding-bottom: 72px; }
-  .landing { gap: 56px; padding-top: 64px; }
+  .landing { gap: 14px; padding-top: 28px; }
+  .below { margin-top: 40px; gap: 56px; }
   .quiz, .checkout { padding-top: 28px; }
-  .btn.nav-cta { display: inline-flex; width: auto; min-height: 40px; padding: 8px 20px; font-size: 14px; }
-  .hero .cta-block { max-width: 360px; }
-  .how .cta-block { max-width: 360px; align-self: center; }
+  .btn.nav-cta { min-height: 40px; padding: 8px 20px; }
+  .cta-bottom, .start-card .btn { max-width: 360px; align-self: center; }
   .card, .form-card { padding: 24px; }
   .how li { padding-left: 72px; }
   .how li::before { left: 24px; top: 24px; }
   .sticky-cta { position: static; margin: 0; padding: 0; background: none; }
+}
+/* Невысокий экран (встроенный браузер Telegram с панелями): задание компактнее, чтобы влезло целиком. */
+@media (max-height: 760px) {
+  .prompt { font-size: 21px; }
+  .landing .title-hero { font-size: 28px; }
+  .option { min-height: 50px; padding: 8px 14px; font-size: 16px; }
+  .options { gap: 8px; }
+  .series { padding: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; }

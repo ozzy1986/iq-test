@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { gzipSync } from 'node:zlib'
 import { ADMIN_PASSWORD } from './server-env'
 
@@ -29,10 +29,10 @@ test('сборка: CSP без нарушений, ассеты грузятся
   expect(assets.length).toBeGreaterThanOrEqual(2) // js + css (+ шрифты)
   expect(assets.every((s) => s === 200)).toBe(true)
 
-  await page.locator('main').getByRole('button', { name: 'Начать тест' }).first().click()
-  await expect(page.getByText('Вопрос 1 из 30')).toBeVisible()
+  await page.locator('#test .option').first().click()
+  await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
   await page.reload() // глубокая ссылка отдаётся через index.php; прохождение открывается по cookie профиля
-  await expect(page.getByText('Вопрос 1 из 30')).toBeVisible()
+  await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
   expect((await page.context().cookies()).some((c) => /^(__Host-)?iq_p$/.test(c.name) && c.httpOnly)).toBe(true)
 
   expect(await page.evaluate(() => (window as unknown as Win).__csp)).toEqual([])
@@ -97,4 +97,175 @@ test('бандл посетителя без админки, начальный 
   expect(await admin.evaluate(() => (window as unknown as { __csp: string[] }).__csp)).toEqual([])
   expect(collected).toEqual([])
   expect(problems).toEqual([])
+})
+
+// ---- Главная с тестом на первом экране и режим фокуса (задачи 5.1, 5.2) ----
+
+const UUID_PATH = /\/t\/[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/
+
+/** Запросы к API страницы (метод и путь) и тела POST /api/sessions. */
+function watchApi(page: Page) {
+  const calls: string[] = []
+  const creates: Record<string, unknown>[] = []
+  page.on('request', (r) => {
+    const path = new URL(r.url()).pathname
+    if (!path.startsWith('/api/')) return
+    calls.push(`${r.method()} ${path}`)
+    if (r.method() === 'POST' && path === '/api/sessions') creates.push(r.postDataJSON() ?? {})
+  })
+  return { calls, creates }
+}
+
+function watchProblems(page: Page) {
+  const problems: string[] = []
+  page.on('console', (m) => { if (['error', 'warning'].includes(m.type())) problems.push(`${m.type()}: ${m.text()}`) })
+  page.on('pageerror', (e) => problems.push(`pageerror: ${e.message}`))
+  return problems
+}
+
+test('первый экран: задание без запросов к API, первый ответ превращает главную в тест', async ({ page }) => {
+  const problems = watchProblems(page)
+  const api = watchApi(page)
+  await page.addInitScript(() => {
+    ;(window as unknown as Win).__csp = []
+    document.addEventListener('securitypolicyviolation', (e) => (window as unknown as Win).__csp.push(`${e.violatedDirective} ${e.blockedURI}`))
+  })
+  await page.goto('/')
+
+  // Задание пришло в HTML блоком данных; CSP (script-src 'self') чтению не мешает.
+  expect(await page.locator('script#iq-first[type="application/json"]').count()).toBe(1)
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Узнайте свой IQ')
+  const block = page.locator('#test')
+  await expect(block.getByRole('heading', { level: 2 })).toBeVisible()
+  await expect(block.getByText('Вопрос 1 из 30')).toBeVisible()
+  // Всё задание — до последнего варианта — на первом экране.
+  const bottom = await page.evaluate(() => [...document.querySelectorAll('#test .option')].at(-1)!.getBoundingClientRect().bottom)
+  expect(bottom).toBeLessThanOrEqual(page.viewportSize()!.height)
+  await expect(page.locator('.nav-cta')).toBeHidden() // задание видно — кнопка в шапке не нужна
+  expect(await page.evaluate(() => document.title)).toBe('IQ-тест онлайн — 30 заданий на логику и мышление')
+
+  await page.waitForTimeout(300)
+  // До ответа — только статистика: ни прохождения, ни тарифа (цены тоже пришли со страницей).
+  expect(api.calls.filter((c) => !/^POST \/api\/(events|collect)$/.test(c))).toEqual([])
+  await expect(page.getByText(/7 дней за 29 ₽, затем 399 ₽ в месяц/)).toBeVisible()
+
+  await block.locator('.option').nth(1).click()
+  await expect(page).toHaveURL(UUID_PATH)
+  await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Узнайте свой IQ' })).toHaveCount(0)
+  await expect(page.getByText('Как это устроено')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: '← Назад' })).toBeEnabled()
+  expect(api.creates).toHaveLength(1)
+  const first = api.creates[0].first as { token: string; option: number; ms: number }
+  expect(first.option).toBe(1)
+  expect(first.token).toMatch(/^[A-Za-z0-9_-]{76}$/)
+  expect(Number.isInteger(first.ms)).toBe(true)
+  expect(api.calls.filter((c) => c.startsWith('GET /api/sessions'))).toEqual([]) // состояние пришло с ответом
+  const id = page.url().split('/t/')[1]
+
+  // Ответ на первое задание сохранён: «Назад» внутри теста показывает его выбранным.
+  await page.getByRole('button', { name: '← Назад' }).click()
+  await expect(page.getByText('Вопрос 1 из 30')).toBeVisible()
+  await expect(page.locator('.option.selected')).toHaveCount(1)
+  await expect(page.locator('.option').nth(1)).toHaveClass(/selected/)
+  await page.getByRole('button', { name: 'Далее →' }).click()
+  await page.locator('.option').first().click()
+  await expect(page.getByText('Вопрос 3 из 30')).toBeVisible()
+
+  // «Назад» браузера: главная, второго «свежего» задания нет — предлагает продолжить.
+  await page.goBack()
+  await expect(page).toHaveURL(/\/$/)
+  await expect(page.getByRole('button', { name: 'Незаконченный тест: 2 из 30 · Продолжить →' })).toBeVisible()
+  await expect(page.locator('#test .option')).toHaveCount(0)
+  await page.locator('#test').getByRole('button', { name: 'Продолжить тест' }).click()
+  await expect(page).toHaveURL(new RegExp(`/t/${id}$`))
+  await expect(page.getByText('Вопрос 3 из 30')).toBeVisible()
+
+  // Перезагрузка /t/<id> восстанавливает прохождение.
+  await page.reload()
+  await expect(page.getByText('Вопрос 3 из 30')).toBeVisible()
+  expect(api.creates).toHaveLength(1)
+
+  expect(await page.evaluate(() => (window as unknown as Win).__csp)).toEqual([])
+  expect(problems).toEqual([])
+})
+
+test('шапка: «Начать тест» появляется, когда задание ушло с экрана, и возвращает к нему', async ({ page }) => {
+  const problems = watchProblems(page)
+  await page.goto('/')
+  const cta = page.locator('.nav-cta')
+  await expect(cta).toBeHidden()
+  await page.getByRole('heading', { name: 'Вопросы' }).scrollIntoViewIfNeeded()
+  await expect(cta).toBeVisible()
+  await expect(cta).toHaveText('Начать тест')
+  await cta.click()
+  await expect(page.locator('#test .option').first()).toBeInViewport()
+  await expect(cta).toBeHidden()
+  expect(problems).toEqual([])
+})
+
+test('незаконченный тест: шапка и главная предлагают «Продолжить тест»', async ({ page }) => {
+  await page.goto('/')
+  await page.locator('#test .option').first().click()
+  await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
+  const id = page.url().split('/t/')[1]
+
+  // Новый заход на главную (сервер говорит, что тест не завершён): свежее задание есть, но и путь назад — тоже.
+  await page.goto('/')
+  await expect(page.locator('#test .option').first()).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Незаконченный тест: 1 из 30 · Продолжить →' })).toBeVisible()
+  await page.getByRole('heading', { name: 'Вопросы' }).scrollIntoViewIfNeeded()
+  const cta = page.locator('.nav-cta')
+  await expect(cta).toHaveText('Продолжить тест')
+  await cta.click()
+  await expect(page).toHaveURL(new RegExp(`/t/${id}$`))
+  await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
+})
+
+test('устаревшее задание (422) — тест всё равно начинается, с новым первым вопросом', async ({ page }) => {
+  const api = watchApi(page)
+  await page.route('**/api/sessions', async (route) => {
+    if (route.request().postDataJSON()?.first)
+      return route.fulfill({ status: 422, contentType: 'application/json', body: JSON.stringify({ detail: 'Задание устарело, обновите страницу' }) })
+    return route.continue()
+  })
+  await page.goto('/')
+  await page.locator('#test .option').first().click()
+  await expect(page).toHaveURL(UUID_PATH)
+  await expect(page.getByText('Вопрос 1 из 30')).toBeVisible()
+  await expect(page.getByRole('button', { name: '← Назад' })).toBeDisabled()
+  expect(api.creates.map((b) => 'first' in b)).toEqual([true, false])
+})
+
+test('без анимаций (prefers-reduced-motion) переход мгновенный; бот получает главную без задания', async ({ page, browser }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/')
+  const started = Date.now()
+  await page.locator('#test .option').first().click()
+  await expect(page.getByText('Вопрос 2 из 30')).toBeVisible()
+  expect(Date.now() - started).toBeLessThan(5000)
+
+  const bot = await browser.newContext({ userAgent: 'Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)', baseURL: page.url() })
+  const p = await bot.newPage()
+  await p.goto('/')
+  await expect(p.getByRole('heading', { level: 1 })).toContainText('Узнайте свой IQ')
+  expect(await p.locator('script#iq-first').count()).toBe(0)
+  await expect(p.locator('#test').getByRole('button', { name: 'Начать тест' })).toBeVisible()
+  await bot.close()
+})
+
+test('первый экран без сдвигов вёрстки (CLS ≈ 0)', async ({ page }) => {
+  await page.addInitScript(() => {
+    ;(window as unknown as { __cls: number }).__cls = 0
+    new PerformanceObserver((list) => {
+      for (const e of list.getEntries() as (PerformanceEntry & { value: number; hadRecentInput: boolean })[])
+        if (!e.hadRecentInput) (window as unknown as { __cls: number }).__cls += e.value
+    }).observe({ type: 'layout-shift', buffered: true })
+  })
+  await page.goto('/')
+  await expect(page.locator('#test .option').first()).toBeVisible()
+  await page.waitForLoadState('networkidle')
+  await page.waitForTimeout(500)
+  const cls = await page.evaluate(() => (window as unknown as { __cls: number }).__cls)
+  expect(cls, `CLS ${cls}`).toBeLessThan(0.02)
 })

@@ -1,3 +1,4 @@
+import type { CSSProperties } from 'react'
 import type { Fig, Option, Question } from './api'
 
 const LAYOUT: Record<number, { r: number; at: [number, number][] }> = {
@@ -63,7 +64,7 @@ export function OptionBody({ option }: { option: Option }) {
 export function Matrix({ figure, small }: { figure: NonNullable<Question['figure']>; small?: boolean }) {
   return (
     <div className={small ? 'matrix matrix-sm' : 'matrix'} role="img" aria-label="Фигуры с пропуском"
-      style={{ gridTemplateColumns: `repeat(${figure.cols}, 1fr)`, maxWidth: figure.cols * (small ? 60 : 88) }}>
+      style={{ gridTemplateColumns: `repeat(${figure.cols}, 1fr)`, '--cols': figure.cols } as CSSProperties}>
       {figure.cells.map((cell, i) => <FigCell key={i} fig={cell} />)}
     </div>
   )

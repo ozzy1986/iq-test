@@ -17,6 +17,8 @@ use Iq\Infra\Config;
 use Iq\Infra\Database;
 use Iq\Infra\Logger;
 use Iq\Page\PageController;
+use Iq\Page\PageMeta;
+use Iq\Test\FirstQuestionToken;
 
 return static function (Container $c): void {
     // Secure и префикс __Host- — по тому же правилу, что у cookie профиля: сайт работает по https.
@@ -46,5 +48,7 @@ return static function (Container $c): void {
         $c->get(Assigner::class),
         $c->get(SecurityHeaders::class),
         $c->get(Logger::class),
+        new PageMeta($c->get(Config::class)->origin),
+        $c->get(FirstQuestionToken::class),
     ));
 };

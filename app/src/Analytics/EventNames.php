@@ -27,6 +27,8 @@ final class EventNames
         'checkout_submit' => [],
         'share_click' => ['method' => '/^[a-z0-9_]{1,24}$/D'],
         'js_error' => ['msg' => 'msg'],
+        // Главная «превратилась» в тест после первого ответа (режим фокуса, задача 5.2).
+        'focus_enter' => [],
     ];
 
     public static function isKnown(string $name): bool

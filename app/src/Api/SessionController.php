@@ -18,6 +18,7 @@ use Iq\Infra\Uuid;
 use Iq\Scoring\CalibrationRepository;
 use Iq\Scoring\Scorer;
 use Iq\Test\Email;
+use Iq\Test\FirstQuestionToken;
 use Iq\Test\Generator;
 use Iq\Test\Rng;
 use Iq\Test\SessionLookup;
@@ -40,30 +41,67 @@ final readonly class SessionController
         private Clock $clock,
         private VisitorCookie $visitor,
         private QuestionTimings $timings,
+        private FirstQuestionToken $firstToken,
     ) {
     }
 
     public function create(Request $request): Response
     {
-        // Тело по-прежнему разбирается (некорректный JSON — 422), но profile_id из него не берётся:
-        // профиль выдаёт сервер в подписанной cookie (IdentityMiddleware, опция маршрута 'profile' => 'issue').
-        $request->json();
+        // profile_id из тела не берётся: профиль выдаёт сервер в подписанной cookie (IdentityMiddleware,
+        // опция маршрута 'profile' => 'issue'). Необязательное first — ответ на задание с главной (docs/api.md).
+        $first = $this->firstAnswer($request->json());
         $identity = $request->attribute(Identity::class)
             ?? throw new \LogicException('POST /api/sessions без профиля: нужна опция маршрута profile => issue');
+        $questions = Generator::build($first['seed'] ?? Rng::freshSeed());
+        $answers = [];
+        if ($first !== null) {
+            if ($first['option'] >= count($questions[0]['options'])) {
+                throw HttpError::unprocessable('Нет такого вопроса или варианта');
+            }
+            $answers[$questions[0]['id']] = $first['option'];
+        }
         $session = new TestSession(
             id: Uuid::v4(),
             profileId: $identity->profileId,
             createdAt: $this->clock->now(),
             status: SessionStatus::Started,
-            questions: Generator::build(Rng::freshSeed()),
-            answers: [],
+            questions: $questions,
+            answers: $answers,
         );
         $visitorId = $this->visitor->read($request->cookies);
-        $this->db->transaction(function () use ($session, $visitorId): void {
+        $this->db->transaction(function () use ($session, $visitorId, $first): void {
             $this->sessions->insert($session, $visitorId);
             $this->events->track('quiz_start', $session->id);
+            if ($first !== null) {
+                $this->timings->add($session->id, $session->questions[0]['id'], $first['ms']);
+            }
         });
         return Response::json($this->state($session), 201);
+    }
+
+    /**
+     * Поле first: {token, option, ms?}. Токен выдала главная (PageController) — в нём зашифрован seed теста,
+     * чьё первое задание человек видел. Подделанный, чужой или старше суток токен — 422: клиент тогда создаёт
+     * обычное прохождение. Повтор токена не запрещён: он даёт ещё одно прохождение с теми же заданиями.
+     *
+     * @param array<string, mixed> $body
+     * @return array{seed: int, option: int, ms: ?int}|null
+     */
+    private function firstAnswer(array $body): ?array
+    {
+        $first = $body['first'] ?? null;
+        if ($first === null) {
+            return null;
+        }
+        if (!is_array($first) || array_is_list($first)) {
+            throw HttpError::unprocessable('Поле first: ожидался объект');
+        }
+        $fields = array_filter($first, is_string(...), ARRAY_FILTER_USE_KEY);
+        $token = Input::string($fields, 'token', 200);
+        $option = Input::intInRange($fields, 'option', 0, 9);
+        $ms = self::activeMs($fields);
+        $seed = $this->firstToken->open($token) ?? throw HttpError::unprocessable('Задание устарело, обновите страницу');
+        return ['seed' => $seed, 'option' => $option, 'ms' => $ms];
     }
 
     /** @return array<string, mixed> */
