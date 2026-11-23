@@ -29,3 +29,8 @@ tools/.phpstan-cache/
 # Гео-база DB-IP: сырой CSV и собранные .bin не храним в git (собираем локально, грузим на хостинг)
 tools/geo/raw/
 app/data/geo/*.bin
+public_html/og.png
+public_html/favicon.*
+public_html/apple-touch-icon.png
+public_html/icon-*.png
+public_html/site.webmanifest
