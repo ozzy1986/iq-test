@@ -230,8 +230,9 @@ a.btn { text-decoration: none; }
 .matrix-sm .fig { padding: 3px; border-radius: 7px; }
 .options { display: flex; flex-direction: column; gap: 10px; }
 .options-visual { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.options-visual .option { flex-direction: column; gap: 4px; padding: 8px 6px 10px; min-height: 0; }
-.options-visual .option i { width: 24px; height: 24px; font-size: 12px; align-self: flex-start; margin-bottom: -6px; }
+.options-visual .option { position: relative; justify-content: center; padding: 12px 6px; min-height: 0; }
+/* Буква — в углу поверх, а не в потоке: иначе фигура съезжает вниз от центра карточки. */
+.options-visual .option i { position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; font-size: 12px; }
 .option { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; background: var(--bg-elev);
   border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 17px; text-align: left; cursor: pointer;
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease), box-shadow 0.15s var(--ease), transform 0.15s var(--ease); }

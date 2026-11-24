@@ -44,7 +44,7 @@
 .sm-arc { fill: none; stroke-opacity: 0.24; stroke-width: 1; stroke-linecap: round; animation: sm-fade 400ms ease-out 1400ms both; }
 
 /* Лепесток: свечение, заливка и белый контур, который прорисовывается от открытого навыка по часовой стрелке. */
-.sm-halo { fill: none; stroke-width: 9; opacity: 0.5; animation: sm-fade 700ms ease-out var(--d) both, sm-breathe 4s ease-in-out 2s infinite alternate; }
+.sm-halo { fill: none; stroke-width: 12; opacity: 0.55; animation: sm-fade 700ms ease-out var(--d) both, sm-breathe 4s ease-in-out 2s infinite alternate; }
 .sm-fill { fill-opacity: 0.36; animation: sm-fade 700ms ease-out var(--d) both; }
 .sm-line {
   fill: none; stroke: #fff; stroke-opacity: 0.9; stroke-width: 1.6; stroke-linejoin: round; stroke-dasharray: 1;
@@ -58,7 +58,8 @@
 }
 .sm-miss { fill: none; stroke: #fff; stroke-opacity: 0.55; stroke-width: 1; }
 
-/* Ядро: диск с IQ и дуга процентиля. */
+/* Ядро: размытое фиолетовое облако поверх лепестка (дымка), диск с IQ и дуга процентиля. */
+.sm-bloom { fill: #8b5cf6; fill-opacity: 0.22; animation: sm-fade 900ms ease-out 1000ms both, sm-breathe 5s ease-in-out 2s infinite alternate; }
 .sm-disk { fill: #121a3d; stroke: #fff; stroke-opacity: 0.14; stroke-width: 0.6; }
 .sm-track { fill: none; stroke: #fff; stroke-opacity: 0.1; stroke-width: 4; }
 .sm-prog { fill: none; stroke-width: 4; stroke-linecap: round; filter: drop-shadow(0 0 3px rgba(139, 92, 246, 0.8)); }

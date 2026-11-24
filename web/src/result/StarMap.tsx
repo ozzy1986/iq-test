@@ -105,7 +105,7 @@ export default function StarMap({ skills, iq, percentile, locked = false, onUnlo
       return ok ? (
         <g key={j} transform={`translate(${f(x)} ${f(y)})`}>
           <g className="sm-pop" style={st}>
-            <circle r={rr * 2.6} fill={`url(#g${it.i}${u})`} />
+            <circle r={rr * 2.4} fill={it.c} opacity="0.5" filter={`url(#s${u})`} />
             <circle r={rr} fill={it.c} />
             <circle r={rr * 0.4} fill="#fff" />
           </g>
@@ -129,7 +129,7 @@ export default function StarMap({ skills, iq, percentile, locked = false, onUnlo
         <g transform={`translate(${f(x)} ${f(y)})`}>
           <circle className="sm-ping" r="6" stroke={it.c} style={ms(2100 + 300 * k)} />
           <g className="sm-node" style={ms(900 + 150 * k)}>
-            <circle r="15" fill={`url(#g${it.i}${u})`} />
+            <circle r="13" fill={it.c} opacity="0.42" filter={`url(#s${u})`} />
             <circle r="5.5" fill={it.c} stroke="#fff" strokeWidth="1.8" />
           </g>
         </g>
@@ -205,13 +205,9 @@ export default function StarMap({ skills, iq, percentile, locked = false, onUnlo
                 <stop offset="0" stopColor="#8b5cf6" stopOpacity="0" />
                 <stop offset="1" stopColor="#a78bfa" stopOpacity="0.5" />
               </linearGradient>
-              {COLORS.map((c, i) => (
-                <radialGradient key={c} id={`g${i}${u}`}>
-                  <stop offset="0" stopColor={c} stopOpacity="0.6" />
-                  <stop offset="1" stopColor={c} stopOpacity="0" />
-                </radialGradient>
-              ))}
-              <filter id={'h' + u} x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6" /></filter>
+              {/* Настоящее гауссово размытие, а не радиальные градиенты: от него «сказочная» дымка вокруг точек. */}
+              <filter id={'s' + u} x="-150%" y="-150%" width="400%" height="400%"><feGaussianBlur stdDeviation="4.5" /></filter>
+              <filter id={'h' + u} x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="12" /></filter>
               {locked && <filter id={'b' + u} x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="2.5" /></filter>}
             </defs>
             <circle className="sm-amb" cx={C} cy={C} r={R * 1.5} fill={`url(#a${u})`} />
@@ -233,7 +229,7 @@ export default function StarMap({ skills, iq, percentile, locked = false, onUnlo
               <g key={i} className={`sm-orbit${i % 2 ? ' sm-rev' : ''}`} style={{ '--t': `${47 + i}s` } as CSSProperties}>
                 <circle cx={C} cy={C} r={f(R * (0.84 + i * 0.02))} stroke={it.c} strokeDasharray={`${2 + i} ${5 + i * 2}`} />
                 <g transform={`rotate(${i * 90 + 45} ${C} ${C})`}>
-                  <circle cx={f(C + R * (0.84 + i * 0.02))} cy={C} r="5" fill={`url(#g${i}${u})`} />
+                  <circle cx={f(C + R * (0.84 + i * 0.02))} cy={C} r="5" fill={it.c} opacity="0.55" filter={`url(#s${u})`} />
                   <circle cx={f(C + R * (0.84 + i * 0.02))} cy={C} r="1.6" fill="#fff" />
                 </g>
               </g>
@@ -244,10 +240,10 @@ export default function StarMap({ skills, iq, percentile, locked = false, onUnlo
               <path className="sm-line" d={petal} pathLength={1} style={ms(500)} />
               {back.map(node)}
             </g>
+            <circle className="sm-bloom" cx={C} cy={C} r={CORE * 2.6} filter={`url(#h${u})`} />
           </svg>
           <svg className="sm-svg sm-front" viewBox={`0 0 ${S} ${S}`} aria-hidden="true">
             {front.map(node)}
-            <circle cx={C} cy={C} r={CORE * 1.45} fill={`url(#a${u})`} className="sm-amb" />
             <g className="sm-core sm-fade">
               <circle cx={C} cy={C} r={CORE} className="sm-disk" />
               <circle cx={C} cy={C} r={CORE + 5} className="sm-track" />
