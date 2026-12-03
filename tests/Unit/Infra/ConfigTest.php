@@ -11,6 +11,8 @@ final class ConfigTest extends TestCase
 {
     private const array DB = ['host' => '', 'port' => 0, 'name' => '', 'user' => '', 'pass' => ''];
     private const string SECRET = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
+    private const array MAIL = ['host' => 'smtp.example', 'port' => 465, 'user' => 'bot@iq.example', 'pass' => 'p', 'from' => 'bot@iq.example', 'from_name' => 'IQ-тест'];
+    private const array TELEGRAM = ['bot_token' => '123456:ABCdefGHIjklMNOpqrSTUvwxYZ0123456789', 'bot_username' => 'iq_test_bot', 'webhook_secret' => 'abcdefABCDEF0123456789_-'];
 
     private static function make(string $env = 'prod', string $origin = 'https://iq.example', string $secret = self::SECRET): Config
     {
@@ -132,6 +134,96 @@ final class ConfigTest extends TestCase
         foreach (["['admin' => ['password_hash' => 123]]", "['admin' => 'x']"] as $php) {
             self::assertSame('admin', self::rejection(static fn () => self::loadWith($php)), $php);
         }
+    }
+
+    public function testFeaturesAreOnInDevAndTestAndOffInProd(): void
+    {
+        foreach (['dev' => true, 'test' => true, 'prod' => false] as $env => $on) {
+            $config = self::make(env: $env, origin: 'https://iq.example');
+            self::assertSame(array_fill_keys(Config::FEATURES, $on), $config->features, $env);
+        }
+    }
+
+    public function testUnknownFeatureNameIsRejected(): void
+    {
+        self::assertSame('features', self::rejection(static fn () => new Config('test', 'https://iq.example', self::SECRET, self::DB, '/', features: ['clb' => true])));
+        $this->expectException(\LogicException::class);
+        self::make(env: 'test')->enabled('clb');
+    }
+
+    /** config.php перекрывает только названные флаги; окружение IQ_FEATURES — весь список (остальные выключены). */
+    public function testFeaturesComeFromConfigFileAndEnvironment(): void
+    {
+        $config = self::loadWith("['features' => ['club' => true, 'email' => false]]");
+        self::assertTrue($config->enabled('club'));
+        self::assertFalse($config->enabled('email'));
+        self::assertTrue($config->enabled('duels'), 'в тестах (env=test) остальные флаги включены по умолчанию');
+
+        putenv('IQ_FEATURES=club,telegram');
+        try {
+            $config = self::loadWith("['features' => ['email' => true]]");
+            self::assertSame(['club', 'telegram'], array_keys(array_filter($config->features)));
+            putenv('IQ_FEATURES=none');
+            self::assertSame([], array_filter(self::loadWith('[]')->features));
+        } finally {
+            putenv('IQ_FEATURES');
+        }
+    }
+
+    public function testBadFeaturesValueInConfigFileIsRejected(): void
+    {
+        foreach (["['features' => ['club' => 1]]", "['features' => 'club']", "['features' => ['nope' => true]]"] as $php) {
+            self::assertSame('features', self::rejection(static fn () => self::loadWith($php)), $php);
+        }
+        putenv('IQ_FEATURES=club,nope');
+        try {
+            self::assertSame('features', self::rejection(static fn () => self::loadWith('[]')));
+        } finally {
+            putenv('IQ_FEATURES');
+        }
+    }
+
+    /** Боевой сайт с включённым флагом и без ключей упал бы на первом письме или вебхуке — лучше сразу при загрузке. */
+    public function testProdFeatureNeedsItsKeys(): void
+    {
+        self::assertSame('mail', self::rejection(static fn () => self::prod(['email' => true])));
+        self::assertSame('telegram', self::rejection(static fn () => self::prod(['telegram' => true])));
+        self::assertSame('accepted', self::rejection(static fn () => self::prod(['email' => true, 'telegram' => true], self::MAIL, self::TELEGRAM)));
+        // В разработке и тестах письма и Telegram подменяются — ключи не нужны.
+        self::assertSame('accepted', self::rejection(static fn () => new Config('dev', 'http://localhost:5173', self::SECRET, self::DB, '/')));
+    }
+
+    public function testMailAndTelegramKeysAreValidated(): void
+    {
+        $bad = [
+            'mail' => [['host' => ''] + self::MAIL, ['port' => 0] + self::MAIL, ['port' => '587'] + self::MAIL, ['from' => 'не почта'] + self::MAIL],
+            'telegram' => [
+                ['bot_token' => 'abc'] + self::TELEGRAM,
+                ['bot_username' => 'a b'] + self::TELEGRAM,
+                ['webhook_secret' => 'short'] + self::TELEGRAM,
+                ['webhook_secret' => str_repeat('я', 20)] + self::TELEGRAM,
+            ],
+        ];
+        foreach ($bad['mail'] as $mail) {
+            self::assertSame('mail', self::rejection(static fn () => new Config('test', 'https://iq.example', self::SECRET, self::DB, '/', mail: $mail)), json_encode($mail, JSON_UNESCAPED_UNICODE) ?: '');
+        }
+        foreach ($bad['telegram'] as $telegram) {
+            self::assertSame('telegram', self::rejection(static fn () => new Config('test', 'https://iq.example', self::SECRET, self::DB, '/', telegram: $telegram)), json_encode($telegram) ?: '');
+        }
+        $config = self::loadWith("['mail' => " . var_export(self::MAIL, true) . ", 'telegram' => " . var_export(self::TELEGRAM, true) . ']');
+        self::assertSame(self::MAIL, $config->mail);
+        self::assertSame(self::TELEGRAM, $config->telegram);
+        self::assertSame('mail', self::rejection(static fn () => self::loadWith("['mail' => 'smtp']")));
+    }
+
+    /**
+     * @param array<string, bool> $features
+     * @param array<string, mixed>|null $mail
+     * @param array<string, mixed>|null $telegram
+     */
+    private static function prod(array $features, ?array $mail = null, ?array $telegram = null): Config
+    {
+        return new Config('prod', 'https://iq.example', self::SECRET, self::DB, '/', features: $features, mail: $mail, telegram: $telegram);
     }
 
     /** Config::load из временного корня с app/config.php; env/origin/secret/db перекрывает окружение тестов. */

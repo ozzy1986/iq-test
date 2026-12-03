@@ -17,11 +17,14 @@ final class OriginCheckTest extends TestCase
 {
     private const string ORIGIN = 'https://iq.example';
 
-    /** @param array<string, string> $headers */
-    private function code(string $method, array $headers): int
+    /**
+     * @param array<string, string> $headers
+     * @param array<string, mixed> $options опции маршрута
+     */
+    private function code(string $method, array $headers, array $options = []): int
     {
         $config = new Config('test', self::ORIGIN, str_repeat('s', 32), ['host' => '', 'port' => 0, 'name' => '', 'user' => '', 'pass' => ''], '/');
-        $route = new Route($method, '/x', '#^/x$#D', static fn () => null, []);
+        $route = new Route($method, '/x', '#^/x$#D', static fn () => null, $options);
         try {
             return (new OriginCheck($config))
                 ->process(new Request($method, '/x', $headers), $route, static fn (): Response => Response::json([]))
@@ -67,5 +70,15 @@ final class OriginCheckTest extends TestCase
     {
         self::assertSame(200, $this->code('GET', []));
         self::assertSame(200, $this->code('GET', ['origin' => 'https://evil.example']));
+    }
+
+    /** Вебхук Telegram приходит без нашего Origin: маршрут отключает проверку явно и проверяет свой секрет сам. */
+    public function testRouteMayOptOutOnlyWithLiteralFalse(): void
+    {
+        self::assertSame(200, $this->code('POST', [], ['origin' => false]));
+        self::assertSame(200, $this->code('POST', ['origin' => 'https://evil.example'], ['origin' => false]));
+        foreach ([true, 0, '', null, 'false', []] as $value) {
+            self::assertSame(403, $this->code('POST', [], ['origin' => $value]), var_export($value, true));
+        }
     }
 }

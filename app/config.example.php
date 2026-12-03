@@ -19,4 +19,23 @@ return [
     //   php -r "echo password_hash(trim(fgets(STDIN)), PASSWORD_ARGON2ID), PHP_EOL;"
     // (команда ждёт пароль на входе: введите его и нажмите Enter — в историю команд он не попадёт).
     // 'admin' => ['password_hash' => '$argon2id$v=19$m=65536,t=4,p=1$…$…'],
+
+    // Функции клуба (docs/PLAN-SUBSCRIPTION.md). На боевом сайте всё выключено, пока здесь не стоит true;
+    // выключенная функция отвечает 404, как будто её нет. Включать по одной, после загрузки кода и проверки.
+    'features' => [
+        'club' => false,      // кабинет, задача дня, тренировка
+        'email' => false,     // вход по ссылке из письма (нужна секция mail)
+        'telegram' => false,  // бот (нужна секция telegram)
+        'duels' => false,
+        'weekly' => false,
+        'tests' => false,
+        'renewal' => false,   // автопродление — только с настоящим платёжным провайдером
+        'family' => false,
+        'prep' => false,
+    ],
+    // Почта для писем со ссылкой входа и уведомлений (SMTP хостинга). Нужна, если включён флаг email.
+    // 'mail' => ['host' => 'smtp.timeweb.ru', 'port' => 465, 'user' => 'bot@iq.ozzy1986.com', 'pass' => '…',
+    //            'from' => 'bot@iq.ozzy1986.com', 'from_name' => 'IQ-тест'],
+    // Telegram-бот. Нужен, если включён флаг telegram. webhook_secret — 16+ символов A-Z a-z 0-9 _ -.
+    // 'telegram' => ['bot_token' => '123456:…', 'bot_username' => 'имя_бота', 'webhook_secret' => '…'],
 ];

@@ -39,6 +39,16 @@ final class Router
     }
 
     /**
+     * Все маршруты — для тестов, которые проверяют опции безопасности по всему реестру.
+     *
+     * @return list<Route>
+     */
+    public function routes(): array
+    {
+        return $this->routes;
+    }
+
+    /**
      * @return array{Route, array<string, string>}
      * @throws HttpError 404 — нет пути, 405 — путь есть, метода нет
      */
