@@ -1,4 +1,6 @@
-/* Стиль qoder: шалфейный холст, почти чёрный текст, один акцент, заголовки 500, пилюли. */
+/* Стиль «ночное небо»: тёмный холст со звёздами, почти белый текст, акцент — градиент фиолетовый → синий,
+   у каждого из четырёх навыков свой цвет (тот же, что на звёздной карте результата). Задания стоят на спокойной
+   поверхности: туманность и свечения — вокруг, а не под фигурами. Админка остаётся светлой (html.adm). */
 /* Шрифт — подмножество Onest (web/scripts/subset-fonts.py): latin и cyrillic идут через preload (vite.config.ts),
    «₽» и стрелки — крошечные отдельные файлы. font-display: swap + подогнанный по ширине запасной шрифт: при подмене
    текст почти не меняет ширину строк, раскладка не прыгает. */
@@ -19,37 +21,57 @@
 @font-face { font-family: 'Onest Fallback Android'; font-weight: 600 700; src: local('Roboto Bold'), local('Roboto-Bold'); size-adjust: 109%; }
 
 :root {
+  color-scheme: dark;
   --font-sans: 'Onest Variable', 'Onest Fallback', 'Onest Fallback Android', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
-  --bg: #f3f5f2;
-  --bg-elev: #fbfcfa;
-  --bg-soft: #eceeea;
-  --surface: #ffffff;
-  --border: #e0e5dd;
-  --border-strong: #c8cfc4;
+  /* Ночь: холст, карточка, мягкая заливка, приподнятая поверхность (клетки, поля). */
+  --bg: #060a1c;
+  --bg-elev: #0e1532;
+  --bg-soft: #1a2350;
+  --surface: #131b3f;
+  --border: rgba(150, 168, 255, 0.16);
+  --border-strong: rgba(165, 180, 255, 0.3);
 
-  --text: #12140f;
-  --text-muted: #5d625a;
-  --text-faint: #686d65;
+  --text: #f3f5ff;
+  --text-muted: #b1b9db;
+  --text-faint: #9199bf;
 
-  /* Акцент проекта: глубокий синий */
-  --accent: #24457a;
-  --accent-hover: #1c3761;
-  --on-accent: #fdfdfd;
-  --accent-soft: #e1e9f5;
+  /* Акцент — фиолетовая звезда; кнопки — градиент к синему, текст на них тёмный. */
+  --accent: #a78bfa;
+  --accent-hover: #c2aeff;
+  --on-accent: #0a0f24;
+  --accent-soft: rgba(167, 139, 250, 0.16);
+  --btn-bg: linear-gradient(100deg, #b9a0ff 0%, #74aaff 100%);
+  --btn-bg-hover: linear-gradient(100deg, #cab7ff 0%, #8fbcff 100%);
+  --btn-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14) inset, 0 10px 28px -10px rgba(124, 92, 255, 0.75);
 
-  --ok: #2c6e4f;
-  --ok-soft: #e2f0dd;
-  --danger: #c23b35;
-  --danger-soft: #fdf1f0;
-  --warn-soft: #fbf5e0;
-  --warn-border: #eadfae;
-  --warn-text: #5c4f1c;
+  /* Четыре навыка — четыре звезды (порядок как в Categories::TITLES и на звёздной карте). */
+  --c1: #a78bfa;
+  --c2: #60a5fa;
+  --c3: #34d399;
+  --c4: #f0abfc;
+  --gold: #e8c77a;
 
-  --radius: 16px;
-  --radius-sm: 10px;
+  --ok: #4fdba6;
+  --ok-soft: rgba(52, 211, 153, 0.14);
+  --danger: #ff8f8f;
+  --danger-soft: rgba(248, 113, 113, 0.13);
+  --danger-ink: #ffc2c2;
+  --warn-soft: rgba(232, 199, 122, 0.12);
+  --warn-border: rgba(232, 199, 122, 0.34);
+  --warn-text: #f0dca8;
+
+  /* Полупрозрачные слои: стекло карточек, шапка и нижняя панель поверх неба. */
+  --tint: rgba(255, 255, 255, 0.04);
+  --glass: rgba(16, 23, 54, 0.78);
+  --header-bg: rgba(6, 10, 28, 0.72);
+  --bar-bg: rgba(10, 15, 38, 0.92);
+  --hairline: rgba(150, 168, 255, 0.12);
+
+  --radius: 18px;
+  --radius-sm: 12px;
   --radius-pill: 999px;
-  --shadow-soft: 0 1px 2px rgba(18, 20, 15, 0.04), 0 8px 24px rgba(18, 20, 15, 0.05);
+  --shadow-soft: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 18px 40px -18px rgba(0, 0, 0, 0.7);
   --ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 
   --column: 600px;
@@ -57,19 +79,35 @@
   /* Боковые поля с учётом выреза (альбомная ориентация): viewport-fit=cover включён в index.html. */
   --pl: max(var(--gutter), env(safe-area-inset-left));
   --pr: max(var(--gutter), env(safe-area-inset-right));
-  --header-h: 60px;
+  --header-h: 56px;
   /* Затухание главной при переходе в тест (читает и скрипт, motion.ts). */
   --focus-ms: 280ms;
 }
 
+/* Админка — рабочий инструмент: светлая, без неба и градиентов. Класс ставит main.tsx до первого рендера. */
+html.adm {
+  color-scheme: light;
+  --bg: #f3f5f2; --bg-elev: #fbfcfa; --bg-soft: #eceeea; --surface: #ffffff; --border: #e0e5dd; --border-strong: #c8cfc4;
+  --text: #12140f; --text-muted: #5d625a; --text-faint: #686d65;
+  --accent: #24457a; --accent-hover: #1c3761; --on-accent: #fdfdfd; --accent-soft: #e1e9f5;
+  --btn-bg: #24457a; --btn-bg-hover: #1c3761; --btn-shadow: none;
+  --ok: #2c6e4f; --ok-soft: #e2f0dd; --danger: #c23b35; --danger-soft: #fdf1f0; --danger-ink: #8f2a25;
+  --warn-soft: #fbf5e0; --warn-border: #eadfae; --warn-text: #5c4f1c;
+  --tint: rgba(18, 20, 15, 0.03); --glass: #fbfcfa; --header-bg: rgba(243, 245, 242, 0.82); --bar-bg: rgba(251, 252, 250, 0.94);
+  --hairline: rgba(18, 20, 15, 0.06);
+  --radius: 16px; --radius-sm: 10px;
+  --shadow-soft: 0 1px 2px rgba(18, 20, 15, 0.04), 0 8px 24px rgba(18, 20, 15, 0.05);
+  --header-h: 60px;
+}
+
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+html { -webkit-text-size-adjust: 100%; background: var(--bg); }
 html, body { margin: 0; padding: 0; min-height: 100%; }
 body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.55;
-  background: var(--bg);
+  /* Фон — у html: непрозрачный фон body закрыл бы небо (.sky лежит под содержимым, z-index: -1). */
   color: var(--text);
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
@@ -83,7 +121,7 @@ ul, ol { padding: 0; list-style: none; }
 b { font-weight: 600; }
 button, input { font: inherit; color: inherit; }
 button { touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
-::selection { background: var(--accent-soft); }
+::selection { background: rgba(167, 139, 250, 0.4); }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 h1:focus { outline: none; }
 
@@ -95,35 +133,81 @@ h1:focus { outline: none; }
 .fineprint { font-size: 13px; line-height: 1.5; color: var(--text-faint); }
 .center-text { text-align: center; }
 .ok-text { color: var(--ok); }
+/* Градиентный текст: «IQ» в заголовке, цена, большая цифра результата. */
+.grad { background: linear-gradient(100deg, #cdbcff 0%, #8fbcff 100%); -webkit-background-clip: text; background-clip: text;
+  color: transparent; -webkit-text-fill-color: transparent; }
+
+/* ---- небо: туманность и два слоя звёзд разного шага (узор не повторяется заметно), второй слой мерцает ---- */
+.sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; overflow: hidden;
+  background:
+    radial-gradient(70% 46% at 86% -6%, rgba(124, 92, 255, 0.34), transparent 72%),
+    radial-gradient(56% 40% at -8% 22%, rgba(56, 120, 255, 0.2), transparent 72%),
+    radial-gradient(60% 40% at 60% 108%, rgba(124, 92, 255, 0.16), transparent 72%),
+    linear-gradient(180deg, #080d24 0%, var(--bg) 46%);
+  transition: opacity 0.4s var(--ease); }
+.sky i { position: absolute; inset: 0; }
+.sky i:nth-child(1) { opacity: 0.75; background-size: 260px 260px; background-image:
+  radial-gradient(1px 1px at 9% 14%, #fff 50%, transparent 51%),
+  radial-gradient(1.4px 1.4px at 31% 62%, #dbe4ff 50%, transparent 51%),
+  radial-gradient(1px 1px at 52% 27%, #fff 50%, transparent 51%),
+  radial-gradient(0.8px 0.8px at 71% 81%, #fff 50%, transparent 51%),
+  radial-gradient(1.2px 1.2px at 88% 43%, #cfc3ff 50%, transparent 51%),
+  radial-gradient(0.8px 0.8px at 17% 88%, #fff 50%, transparent 51%),
+  radial-gradient(0.8px 0.8px at 63% 7%, #fff 50%, transparent 51%); }
+.sky i:nth-child(2) { opacity: 0.6; background-size: 410px 410px; background-position: 120px 60px; background-image:
+  radial-gradient(1.6px 1.6px at 22% 33%, #fff 50%, transparent 51%),
+  radial-gradient(1px 1px at 47% 78%, #bfd4ff 50%, transparent 51%),
+  radial-gradient(1.8px 1.8px at 79% 19%, #e9e2ff 50%, transparent 51%),
+  radial-gradient(1px 1px at 93% 67%, #fff 50%, transparent 51%),
+  radial-gradient(1px 1px at 6% 59%, #fff 50%, transparent 51%);
+  animation: twinkle 5.5s ease-in-out infinite alternate; }
+@keyframes twinkle { from { opacity: 0.25; } to { opacity: 0.75; } }
+/* В тесте небо тише: внимание — заданию. */
+.app:has(main.quiz) .sky { opacity: 0.55; }
 
 /* ---- каркас ---- */
 .app { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
 .site-header {
   position: sticky; top: 0; z-index: 10;
   padding-top: env(safe-area-inset-top);
-  background: rgba(243, 245, 242, 0.82);
+  background: var(--header-bg);
   backdrop-filter: saturate(1.4) blur(14px);
   -webkit-backdrop-filter: saturate(1.4) blur(14px);
-  border-bottom: 1px solid rgba(18, 20, 15, 0.06);
+  border-bottom: 1px solid var(--hairline);
 }
 .header-inner { display: flex; align-items: center; justify-content: space-between; gap: 16px;
   height: var(--header-h); max-width: var(--column); margin: 0 auto; padding: 0 var(--pr) 0 var(--pl); }
 .brand { display: inline-flex; align-items: center; gap: 10px; font-weight: 600; font-size: 18px;
   letter-spacing: -0.02em; color: var(--text); text-decoration: none; min-height: 44px; }
+.brand i { font-style: normal; font-weight: 400; color: var(--text-muted); }
+/* Квадратный значок — только в админке. */
 .brand-mark { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 9px;
   background: var(--accent); color: var(--on-accent); font-size: 12px; font-weight: 600; letter-spacing: 0; }
+/* Знак: матрица 3×3, на месте девятой клетки — звезда (найденный ответ). */
+.mark { display: block; width: 28px; height: 28px; flex: none; overflow: visible; }
+.mark circle { fill: #e9edff; }
+.mark-star { filter: drop-shadow(0 0 3px rgba(167, 139, 250, 0.9)); transform-box: fill-box; transform-origin: center; }
+.mark-lg { width: 64px; height: 64px; }
+/* Живой знак (экран подсчёта): точки загораются по очереди, звезда пульсирует. */
+.mark-live circle { animation: mark-dot 1.6s ease-in-out infinite; animation-delay: calc(var(--i) * 0.12s); }
+.mark-live .mark-star { animation: mark-star 1.6s ease-in-out infinite; }
+@keyframes mark-dot { 0%, 100% { opacity: 0.25; } 35% { opacity: 1; } }
+@keyframes mark-star { 0%, 55%, 100% { transform: scale(0.8); opacity: 0.6; } 80% { transform: scale(1.15); opacity: 1; } }
+
 .btn.nav-cta { width: auto; min-height: 44px; padding: 8px 18px; font-size: 14px;
   opacity: 0; visibility: hidden; transform: translateY(-4px);
-  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s, background 0.15s var(--ease); }
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s linear 0.2s, filter 0.15s var(--ease); }
 .btn.nav-cta.shown { opacity: 1; visibility: visible; transform: none;
-  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s, background 0.15s var(--ease); }
+  transition: opacity 0.2s var(--ease), transform 0.2s var(--ease), visibility 0s, filter 0.15s var(--ease); }
 
 .footer-link { color: inherit; text-decoration: none; }
 @media (hover: hover) { .footer-link:hover { color: var(--text-muted); text-decoration: underline; } }
-.site-footer { border-top: 1px solid rgba(18, 20, 15, 0.06); padding-bottom: env(safe-area-inset-bottom); }
+.site-footer { border-top: 1px solid var(--hairline); padding-bottom: env(safe-area-inset-bottom); }
 .footer-inner { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 16px;
   max-width: var(--column); margin: 0 auto; padding: 20px var(--pr) 20px var(--pl);
   font-size: 13px; line-height: 1.5; color: var(--text-faint); }
+/* Режим фокуса: в тесте подвала нет (реквизиты и ссылка на базу городов остаются на главной и на результате). */
+.app:has(main.quiz) .site-footer { display: none; }
 
 .screen { flex: 1; width: 100%; max-width: var(--column); margin: 0 auto; display: flex; flex-direction: column; gap: 20px;
   padding: 28px var(--pr) max(40px, env(safe-area-inset-bottom)) var(--pl); animation: rise 0.2s var(--ease); }
@@ -136,24 +220,25 @@ h1:focus { outline: none; }
   display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%;
   min-height: 48px; padding: 10px 24px; border-radius: var(--radius-pill); border: 1px solid transparent;
   font-size: 15px; font-weight: 500; line-height: 1.25; text-align: center; cursor: pointer;
-  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.15s var(--ease);
+  transition: background 0.15s var(--ease), border-color 0.15s var(--ease), color 0.15s var(--ease), transform 0.15s var(--ease),
+    filter 0.15s var(--ease), box-shadow 0.15s var(--ease);
 }
 a.btn { text-decoration: none; }
-.btn-primary { background: var(--accent); color: var(--on-accent); }
-.btn-ghost { background: transparent; color: var(--text); border-color: var(--border-strong); }
-.btn-danger { background: var(--danger); color: var(--on-accent); }
+.btn-primary { background: var(--btn-bg); color: var(--on-accent); font-weight: 600; box-shadow: var(--btn-shadow); }
+.btn-ghost { background: var(--tint); color: var(--text); border-color: var(--border-strong); }
+.btn-danger { background: var(--danger); color: var(--on-accent); font-weight: 600; }
 .btn-lg { min-height: 54px; padding: 12px 28px; font-size: 16px; }
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }
 .btn:active:not(:disabled) { transform: translateY(1px); }
 @media (hover: hover) {
-  .btn-primary:hover:not(:disabled) { background: var(--accent-hover); }
+  .btn-primary:hover:not(:disabled) { background: var(--btn-bg-hover); }
   .btn-ghost:hover:not(:disabled) { border-color: var(--text); }
 }
 .link-btn { align-self: flex-start; min-height: 44px; padding: 8px 14px; margin-left: -14px; background: none; border: 0;
   border-radius: var(--radius-pill); color: var(--text-muted); font-size: 15px; cursor: pointer;
   transition: background 0.15s var(--ease), color 0.15s var(--ease); }
 .link-btn:disabled { opacity: 0.35; cursor: default; }
-@media (hover: hover) { .link-btn:hover:not(:disabled) { color: var(--text); background: rgba(18, 20, 15, 0.05); } }
+@media (hover: hover) { .link-btn:hover:not(:disabled) { color: var(--text); background: var(--tint); } }
 
 /* ---- чипы, карточки, сообщения ---- */
 .chip { display: inline-flex; align-items: center; align-self: flex-start; gap: 6px; min-height: 28px; padding: 3px 13px;
@@ -161,24 +246,32 @@ a.btn { text-decoration: none; }
   color: var(--text-muted); font-size: 13px; line-height: 1.3; }
 .chip-accent { background: var(--accent-soft); border-color: transparent; color: var(--accent); }
 .chip-ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); }
-.card { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--bg-elev);
+/* Чип категории: цвет навыка и его «звезда» — тем же цветом ответ загорится в прогрессе и на карте результата. */
+.chip-skill { --c: var(--accent); background: color-mix(in srgb, var(--c) 15%, transparent); border-color: transparent; color: var(--c); }
+.chip-skill::before { content: ''; width: 6px; height: 6px; border-radius: 50%; background: var(--c); box-shadow: 0 0 8px var(--c); }
+.s1 { --c: var(--c1); } .s2 { --c: var(--c2); } .s3 { --c: var(--c3); } .s4 { --c: var(--c4); }
+.card { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--glass);
   border: 1px solid var(--border); border-radius: var(--radius); }
 .alert-error { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--danger-soft);
-  border: 1px solid rgba(194, 59, 53, 0.25); color: #8f2a25; font-size: 14px; }
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent); color: var(--danger-ink); font-size: 14px; }
 .spinner { width: 40px; height: 40px; border-radius: 50%; border: 3px solid var(--accent-soft);
   border-top-color: var(--accent); animation: spin 0.8s linear infinite; }
 @keyframes spin { to { transform: rotate(360deg); } }
 
-/* ---- фигуры ---- */
-.fig { width: 100%; aspect-ratio: 1; color: var(--text); display: block; }
+/* ---- фигуры: светлые на тёмной клетке, без цвета — он не признак задания ---- */
+.fig { width: 100%; aspect-ratio: 1; color: #eef1ff; display: block; }
 .fig-missing { color: var(--accent); background: var(--accent-soft); border-radius: var(--radius-sm); }
 
 /* ---- главная: тест на первом экране ---- */
 .landing, .landing .question { animation: none; }
-.landing { gap: 12px; padding-top: 10px; }
+.landing { gap: 12px; padding-top: 14px; }
 .landing .progress-row { min-height: 28px; }
-.hero { align-items: center; text-align: center; gap: 2px !important; }
-.landing .title-hero { font-size: clamp(30px, 8.4vw, 46px); line-height: 1.1; }
+.hero { align-items: center; text-align: center; gap: 4px !important; }
+.landing .title-hero { font-size: clamp(30px, 8.6vw, 48px); line-height: 1.1; font-weight: 600; }
+.eyebrow { display: inline-flex; align-items: center; gap: 7px; min-height: 26px; padding: 2px 12px; margin-bottom: 4px;
+  border-radius: var(--radius-pill); border: 1px solid var(--border); background: var(--tint);
+  font-size: 13px; line-height: 1.3; color: var(--text-muted); }
+.eyebrow svg { width: 11px; height: 11px; fill: var(--gold); flex: none; }
 .trust { min-height: 24px; font-size: 14px; line-height: 24px; color: var(--text-muted); white-space: nowrap; overflow: hidden;
   text-overflow: ellipsis; max-width: 100%; }
 .trust-link { padding: 10px 12px; margin: -10px 0; min-height: 44px; background: none; border: 0; border-radius: var(--radius-pill);
@@ -188,44 +281,75 @@ a.btn { text-decoration: none; }
 .start-card .btn { margin-top: 4px; }
 .fade-away { transition: opacity var(--focus-ms) var(--ease), transform var(--focus-ms) var(--ease); }
 .landing.leaving .fade-away { opacity: 0; transform: translateY(-10px); pointer-events: none; }
-.below { display: flex; flex-direction: column; gap: 40px; margin-top: 28px; }
+.below { display: flex; flex-direction: column; gap: 44px; margin-top: 32px; }
+.section-lead { margin-top: -6px; font-size: 15px; color: var(--text-muted); text-align: center; text-wrap: balance; }
 .faq { gap: 8px !important; }
 .faq h2 { margin-bottom: 6px; }
 .faq details p { font-size: 15px; color: var(--text-muted); }
 .faq summary { font-weight: 500; }
 .screen.entered { animation: none; }
 .cta-block { display: flex; flex-direction: column; gap: 10px; width: 100%; }
-.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
-.facts li { display: flex; flex-direction: column; align-items: center; padding: 14px 8px; background: var(--bg-elev);
-  border: 1px solid var(--border); border-radius: var(--radius); }
-.facts b { font-size: 24px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.2; }
-.facts span { font-size: 13px; color: var(--text-muted); }
 .how { gap: 20px !important; }
 .how ol { display: flex; flex-direction: column; gap: 10px; counter-reset: step; }
 .how li { counter-increment: step; position: relative; padding-left: 64px; gap: 4px; }
 .how li::before { content: counter(step); position: absolute; left: 20px; top: 20px; width: 30px; height: 30px;
-  border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 500; display: grid; place-items: center; }
+  border-radius: 50%; background: var(--accent-soft); color: var(--accent); font-weight: 600; display: grid; place-items: center; }
 .how li p { color: var(--text-muted); font-size: 15px; }
+
+/* Пример отчёта: настоящая звёздная карта на выдуманных данных — что человек увидит после теста. */
+.demo { position: relative; min-height: 320px; margin-top: 8px; }
+/* Ярлык сидит на верхней кромке карты: внутри он наезжал бы на подпись верхнего навыка. */
+.demo-tag { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); z-index: 3; padding: 3px 12px;
+  border-radius: var(--radius-pill); background: var(--bg-soft); border: 1px solid var(--border-strong);
+  font-size: 12px; white-space: nowrap; color: var(--text); }
+.demo-wait { min-height: 320px; display: grid; place-items: center; border-radius: var(--radius); border: 1px solid var(--border);
+  background: var(--glass); }
+
+/* Четыре навыка — четыре звезды. */
+.skills { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.skill { position: relative; display: flex; flex-direction: column; gap: 4px; padding: 16px 14px 14px;
+  border-radius: var(--radius); border: 1px solid var(--border); background: var(--glass); overflow: hidden; }
+.skill::before { content: ''; position: absolute; inset: -40% 30% auto -30%; height: 90%; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 30%, transparent), transparent); pointer-events: none; }
+.skill-star { position: relative; width: 22px; height: 22px; fill: var(--c); filter: drop-shadow(0 0 6px var(--c)); margin-bottom: 6px; }
+.skill b { position: relative; font-weight: 500; line-height: 1.25; }
+.skill span { position: relative; font-size: 13px; line-height: 1.4; color: var(--text-muted); }
+.skill em { position: relative; margin-top: 4px; font-style: normal; font-size: 12px; color: var(--c); }
 
 /* ---- тест ---- */
 .quiz { gap: 12px; padding-top: 12px; }
-.quiz-block { display: flex; flex-direction: column; gap: 6px; }
+/* Блок задания — «стекло» со светящейся кромкой: на главной он же первый экран теста. */
+.quiz-block { display: flex; flex-direction: column; gap: 4px; padding: 10px 14px 16px; border-radius: 22px;
+  background: var(--glass); border: 1px solid var(--border);
+  box-shadow: 0 0 0 1px rgba(167, 139, 250, 0.08), 0 24px 60px -30px rgba(124, 92, 255, 0.65); }
 .progress-row { display: flex; align-items: center; justify-content: space-between; min-height: 44px; font-size: 15px; }
-.progress { height: 6px; background: var(--bg-soft); border-radius: 3px; overflow: hidden; }
-.progress div { height: 100%; background: var(--accent); border-radius: 3px; transition: width 0.3s var(--ease); }
-.question { display: flex; flex-direction: column; gap: 10px; margin-top: 4px; animation: rise 0.2s var(--ease);
+/* Прогресс — дорожка из звёзд: отвеченное задание загорается цветом своего навыка. */
+.stars { position: relative; display: flex; align-items: center; height: 12px; }
+.stars::before { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: var(--hairline); }
+.stars i { position: relative; flex: 1; display: grid; place-items: center; }
+.stars i::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: #3a4576;
+  transition: background 0.3s var(--ease), box-shadow 0.3s var(--ease), transform 0.3s var(--ease); }
+.stars i.on::before { background: var(--c, var(--accent)); box-shadow: 0 0 8px var(--c, var(--accent)); }
+.stars i.cur::before { background: #fff; transform: scale(1.3); box-shadow: 0 0 0 3px rgba(255, 255, 255, 0.14), 0 0 10px rgba(255, 255, 255, 0.9); }
+.question { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; animation: rise 0.2s var(--ease);
   /* Клетка матрицы и фигуры вариантов подстраиваются под высоту экрана: на телефоне задание помещается целиком. */
-  --cell: clamp(44px, calc((100vh - 480px) / 4.6), 88px); }
-@supports (height: 100svh) { .question { --cell: clamp(44px, calc((100svh - 480px) / 4.6), 88px); } }
+  --cell: clamp(44px, calc((100vh - 500px) / 4.6), 88px); }
+@supports (height: 100svh) { .question { --cell: clamp(44px, calc((100svh - 500px) / 4.6), 88px); } }
+/* На главной над заданием ещё заголовок — клетка меньше, чтобы все варианты остались на первом экране. */
+.landing .question { --cell: clamp(44px, calc((100vh - 580px) / 4.6), 80px); }
+@supports (height: 100svh) { .landing .question { --cell: clamp(44px, calc((100svh - 580px) / 4.6), 80px); } }
 .prompt { font-size: clamp(22px, 5.6vw, 28px); line-height: 1.22; }
-.series { padding: 18px 12px; background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius);
+.series { padding: 18px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
   font-size: clamp(22px, 6.4vw, 28px); font-weight: 500; letter-spacing: 0.01em; text-align: center; }
-.series.sm { font-size: 18px; padding: 10px; }
+/* Не .sm: это имя занято звёздной картой (StarMap.css), её квадратные пропорции растягивали ряд в разборе. */
+.series-sm { font-size: 18px; padding: 10px; }
 .matrix { max-width: calc(var(--cols) * var(--cell, 88px) + 24px);
-  display: grid; gap: 8px; width: 100%; margin: 0 auto; padding: 12px; background: var(--bg-elev);
+  display: grid; gap: 8px; width: 100%; margin: 0 auto; padding: 12px; background: rgba(4, 7, 22, 0.55);
   border: 1px solid var(--border); border-radius: var(--radius); }
 .matrix .fig { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 6px; }
-.matrix .fig-missing { background: var(--accent-soft); border-color: transparent; }
+/* Пропуск — место для звезды: светящаяся пунктирная клетка. */
+.matrix .fig-missing { background: var(--accent-soft); border: 1px dashed var(--accent);
+  box-shadow: 0 0 18px -4px rgba(167, 139, 250, 0.7); }
 .matrix-sm { --cell: 60px; gap: 5px; padding: 8px; margin: 0 16px 14px !important; }
 .matrix-sm .fig { padding: 3px; border-radius: 7px; }
 .options { display: flex; flex-direction: column; gap: 10px; }
@@ -233,7 +357,7 @@ a.btn { text-decoration: none; }
 .options-visual .option { position: relative; justify-content: center; padding: 12px 6px; min-height: 0; }
 /* Буква — в углу поверх, а не в потоке: иначе фигура съезжает вниз от центра карточки. */
 .options-visual .option i { position: absolute; top: 6px; left: 6px; width: 24px; height: 24px; font-size: 12px; }
-.option { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; background: var(--bg-elev);
+.option { display: flex; align-items: center; gap: 12px; min-height: 58px; padding: 10px 16px; background: var(--tint);
   border: 1px solid var(--border-strong); border-radius: var(--radius); font-size: 17px; text-align: left; cursor: pointer;
   transition: border-color 0.15s var(--ease), background 0.15s var(--ease), box-shadow 0.15s var(--ease), transform 0.15s var(--ease); }
 .option i { flex: none; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
@@ -242,31 +366,35 @@ a.btn { text-decoration: none; }
 .option .fig { width: clamp(36px, calc(var(--cell, 88px) * 0.66), 58px); margin: 0 auto; }
 .option:disabled { cursor: default; }
 .option:active:not(:disabled) { transform: scale(0.99); }
-@media (hover: hover) { .option:hover:not(:disabled) { border-color: var(--accent); box-shadow: var(--shadow-soft); } }
-.option.selected { border-color: var(--accent); background: var(--accent-soft); box-shadow: 0 0 0 3px var(--accent-soft); }
-.option.selected i { background: var(--accent); color: var(--on-accent); }
+@media (hover: hover) { .option:hover:not(:disabled) { border-color: var(--accent); background: rgba(167, 139, 250, 0.08);
+  box-shadow: 0 0 22px -8px rgba(167, 139, 250, 0.8); } }
+.option.selected { border-color: var(--accent); background: var(--accent-soft);
+  box-shadow: 0 0 0 3px var(--accent-soft), 0 0 26px -6px rgba(167, 139, 250, 0.9); }
+.option.selected i { background: var(--btn-bg); color: var(--on-accent); font-weight: 600; }
 .steps { display: flex; flex-direction: column; gap: 8px; text-align: left; color: var(--text-faint); }
 .steps li::before { content: '○'; display: inline-block; width: 24px; }
 .steps li.active { color: var(--text); font-weight: 500; }
 .steps li.done { color: var(--text-muted); }
 .steps li.done::before { content: '✓'; color: var(--ok); }
 
-/* ---- список «что входит» (главная) ---- */
+/* ---- список «что входит» ---- */
 .checks { display: flex; flex-direction: column; gap: 10px; margin-top: -8px; }
 .checks li { position: relative; padding-left: 32px; color: var(--text-muted); }
 .checks li b { color: var(--text); font-weight: 500; }
 .checks li::before { content: '✓'; position: absolute; left: 0; top: 1px; width: 22px; height: 22px; border-radius: 50%;
   background: var(--ok-soft); color: var(--ok); font-size: 13px; font-weight: 600; display: grid; place-items: center; }
 
-/* ---- цены (оформление, подписка) ---- */
+/* ---- цены (главная, оформление, подписка) ---- */
 .price-row { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .price-row b { font-size: 18px; font-weight: 500; white-space: nowrap; }
 .price-row > :last-child { white-space: nowrap; }
 .price-row.total { border-top: 1px solid var(--border); padding-top: 12px; font-weight: 500; }
 .price-row.total b { font-size: 24px; letter-spacing: -0.02em; }
 .terms .price-row b { font-size: 30px; letter-spacing: -0.03em; }
+.terms .price-row.free b { font-size: 18px; letter-spacing: 0; color: var(--ok); }
 .terms .price-row.then { color: var(--text-muted); margin-top: -6px; }
 .terms .price-row.then b { font-size: 17px; letter-spacing: 0; color: var(--text); }
+.terms .price-row + .price-row:not(.then) { border-top: 1px solid var(--border); padding-top: 12px; }
 .terms ul { display: flex; flex-direction: column; gap: 8px; font-size: 15px; color: var(--text-muted); }
 .terms li { padding-left: 16px; position: relative; }
 .terms li::before { content: ''; position: absolute; left: 0; top: 0.65em; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
@@ -275,7 +403,7 @@ input { scroll-margin: 72px 0 150px; }
 
 /* ---- оформление ---- */
 .checkout { padding-top: 12px; gap: 16px; }
-.form-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--surface);
+.form-card { display: flex; flex-direction: column; gap: 12px; padding: 20px; background: var(--glass);
   border: 1px solid var(--border); border-radius: var(--radius); box-shadow: var(--shadow-soft); }
 label { font-size: 14px; color: var(--text-muted); }
 input { width: 100%; min-height: 50px; padding: 10px 14px; font-size: 16px; background: var(--surface); color: var(--text);
@@ -288,11 +416,11 @@ input[aria-invalid='true'] { border-color: var(--danger); }
 .demo-note { padding: 12px 14px; border-radius: var(--radius-sm); background: var(--warn-soft);
   border: 1px solid var(--warn-border); color: var(--warn-text); font-size: 14px; }
 .success-mark { width: 68px; height: 68px; border-radius: 50%; background: var(--ok); color: var(--on-accent); font-size: 32px;
-  display: grid; place-items: center; animation: pop 0.35s var(--ease); }
+  display: grid; place-items: center; animation: pop 0.35s var(--ease); box-shadow: 0 0 40px -6px var(--ok); }
 @keyframes pop { from { transform: scale(0.5); opacity: 0; } to { transform: none; opacity: 1; } }
 
 /* ---- раскрывающиеся блоки (FAQ, разбор, «как посчитано») ---- */
-details { background: var(--bg-elev); border: 1px solid var(--border); border-radius: var(--radius); }
+details { background: var(--glass); border: 1px solid var(--border); border-radius: var(--radius); }
 details[open] { border-color: var(--border-strong); }
 summary { display: flex; align-items: center; gap: 12px; min-height: 60px; padding: 8px 16px; cursor: pointer; list-style: none;
   border-radius: var(--radius); }
@@ -307,7 +435,7 @@ details > :not(summary) { margin: 0 16px 14px; }
 /* ---- результат друга (/s/…) ---- */
 .shared { gap: 20px; }
 .shared-head { display: flex; flex-direction: column; gap: 10px; }
-.shared-cta { gap: 10px; background: var(--surface); box-shadow: var(--shadow-soft); }
+.shared-cta { gap: 10px; box-shadow: var(--shadow-soft); }
 .shared-cta .btn { margin-top: 6px; }
 .shared-btn { max-width: 360px; }
 
@@ -315,19 +443,22 @@ details > :not(summary) { margin: 0 16px 14px; }
 @media (min-width: 640px) {
   :root { --gutter: 24px; --header-h: 64px; }
   .screen { padding-top: 44px; padding-bottom: 72px; }
-  .landing { gap: 14px; padding-top: 28px; }
-  .below { margin-top: 40px; gap: 56px; }
+  .landing { gap: 16px; padding-top: 28px; }
+  .below { margin-top: 44px; gap: 60px; }
   .quiz, .checkout { padding-top: 28px; }
+  .quiz-block { padding: 14px 22px 22px; }
   .btn.nav-cta { padding: 8px 20px; }
   .cta-bottom, .start-card .btn { max-width: 360px; align-self: center; }
   .card, .form-card { padding: 24px; }
   .how li { padding-left: 72px; }
   .how li::before { left: 24px; top: 24px; }
+  .skills { grid-template-columns: repeat(4, 1fr); }
 }
 /* Невысокий экран (встроенный браузер Telegram с панелями): задание компактнее, чтобы влезло целиком. */
 @media (max-height: 760px) {
   .prompt { font-size: 21px; }
   .landing .title-hero { font-size: 28px; }
+  .eyebrow { display: none; }
   .option { min-height: 50px; padding: 8px 14px; font-size: 16px; }
   .options { gap: 8px; }
   .series { padding: 12px; }
@@ -336,11 +467,15 @@ details > :not(summary) { margin: 0 16px 14px; }
 @media (max-height: 700px) {
   .landing { gap: 8px; padding-top: 6px; }
   .landing .title-hero { font-size: 26px; }
-  .landing .quiz-block { gap: 4px; }
+  .hero { gap: 0 !important; }
+  .landing .quiz-block { gap: 2px; padding: 6px 12px 12px; }
   .landing .question { gap: 8px; margin-top: 2px; }
   .landing .option { min-height: 46px; padding-top: 6px; padding-bottom: 6px; }
+  .landing .options-visual .option { padding-top: 10px; padding-bottom: 10px; }
   .landing .options { gap: 6px; }
+  .landing .matrix { gap: 6px; padding: 9px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition: none !important; }
+  .sky i:nth-child(2) { animation: none; }
 }

@@ -19,6 +19,7 @@ use Iq\Infra\Logger;
 use Iq\Infra\Migrator;
 use Iq\Page\PageController;
 use Iq\Page\PageMeta;
+use Iq\Test\Categories;
 use Iq\Test\FirstQuestionToken;
 use Iq\Test\Generator;
 use Iq\Tests\FrozenClock;
@@ -142,6 +143,16 @@ final class PageControllerTest extends TestCase
         }
         self::assertSame(['plan' => Plan::toArray(), 'questions' => 30, 'minutes' => 15], $first['offer']);
         self::assertSame([], $this->app->get(Database::class)->all('SELECT id FROM test_sessions'), 'просмотр главной не создаёт прохождение');
+    }
+
+    public function testHomeOpensWithAMatrixQuestion(): void
+    {
+        // Без подбора seed матрица первой выпадает меньше чем в половине случаев: 12 главных подряд случайно не сойдутся.
+        for ($i = 0; $i < 12; $i++) {
+            $first = self::first($this->get([$this->cookieName() => self::VISITOR]));
+            self::assertArrayHasKey('figure', $first['question'], 'первое задание — матрица из фигур');
+            self::assertSame(Categories::title(PageController::FIRST_CAT), $first['question']['category']);
+        }
     }
 
     public function testEveryLoadGetsAFreshTest(): void

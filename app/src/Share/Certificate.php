@@ -37,30 +37,39 @@ final readonly class Certificate
     /** Страница сертификата как JPEG (отдельно от PDF — чтобы её можно было посмотреть глазами). */
     public function renderJpeg(int $iq, int $percentile, string $level, DateTimeImmutable $finishedAt, string $name = ''): string
     {
-        $c = new Canvas(self::WIDTH, self::HEIGHT, $this->fontPath, Palette::BG);
+        // Светлая «бумага» с двойной рамкой — тёмно-синей и золотой, в углах звёзды знака: сертификат печатают,
+        // а на странице результата его превью выглядит так же.
+        $c = new Canvas(self::WIDTH, self::HEIGHT, $this->fontPath, Palette::PAPER);
         $mid = intdiv(self::WIDTH, 2);
-        $c->roundRect(50, 50, self::WIDTH - 100, self::HEIGHT - 100, 44, Palette::SURFACE, Palette::BORDER, 3);
-        $c->roundRect(90, 90, self::WIDTH - 180, self::HEIGHT - 180, 28, Palette::SURFACE, Palette::ACCENT_SOFT, 4);
-
-        $c->textCentered($mid, 240, 'Сертификат', 130, Palette::INK, true);
-        $c->textCentered($mid, 310, 'о прохождении IQ-теста', 44, Palette::MUTED);
-
-        if ($name !== '') {
-            $c->textCentered($mid, 395, 'Выдан', 34, Palette::FAINT);
-            $size = $c->fitSize($name, 78, self::WIDTH - 360, 28);
-            $c->textCentered($mid, 395 + 20 + $size, $name, $size, Palette::INK, true);
+        $c->roundRect(44, 44, self::WIDTH - 88, self::HEIGHT - 88, 30, Palette::PAPER, Palette::PAPER_INK, 7);
+        $c->roundRect(66, 66, self::WIDTH - 132, self::HEIGHT - 132, 18, Palette::PAPER, Palette::PAPER_GOLD, 3);
+        $c->roundRect(84, 84, self::WIDTH - 168, self::HEIGHT - 168, 10, Palette::PAPER, Palette::PAPER_LINE, 2);
+        foreach ([[124, 124], [self::WIDTH - 124, 124], [124, self::HEIGHT - 124], [self::WIDTH - 124, self::HEIGHT - 124]] as [$sx, $sy]) {
+            $c->star($sx, $sy, 26, Palette::PAPER_GOLD);
         }
 
-        $c->textCentered($mid, 585, 'IQ', 48, Palette::MUTED);
-        $c->textCentered($mid, 840, (string) $iq, 270, Palette::ACCENT, true);
+        $c->mark($mid - 32, 122, 64, Palette::PAPER_INK, Palette::PAPER_GOLD);
+        $c->textCentered($mid, 318, 'Сертификат', 124, Palette::PAPER_INK, true);
+        $c->textCentered($mid, 384, 'о прохождении IQ-теста', 44, Palette::PAPER_MUTED);
 
-        $c->textCentered($mid, 925, 'Выше, чем у ' . $percentile . '% людей', 52, Palette::INK, true);
-        $c->textCentered($mid, 990, 'Уровень: ' . $level, 44, Palette::MUTED);
+        if ($name !== '') {
+            $c->textCentered($mid, 452, 'Выдан', 32, Palette::PAPER_FAINT);
+            $size = $c->fitSize($name, 74, self::WIDTH - 420, 28);
+            $c->textCentered($mid, 452 + 18 + $size, $name, $size, Palette::PAPER_INK, true);
+            $line = min(self::WIDTH - 420, $c->textWidth($name, $size) + 120);
+            $c->rect($mid - intdiv($line, 2), 452 + 18 + $size + 22, $line, 3, Palette::PAPER_GOLD);
+        }
+
+        $c->textCentered($mid, 640, 'IQ', 46, Palette::PAPER_GOLD, true);
+        $c->textCentered($mid, 872, (string) $iq, 260, Palette::PAPER_INK, true);
+
+        $c->textCentered($mid, 952, 'Выше, чем у ' . $percentile . '% людей', 52, Palette::PAPER_INK, true);
+        $c->textCentered($mid, 1012, 'Уровень: ' . $level, 42, Palette::PAPER_MUTED);
 
         $date = $finishedAt->setTimezone(new DateTimeZone('Europe/Moscow'))->format('d.m.Y');
-        $c->textCentered($mid, 1075, 'Дата прохождения: ' . $date, 36, Palette::MUTED);
-        $c->textCentered($mid, 1125, $this->host, 30, Palette::FAINT);
-        return $c->jpeg(84);
+        $c->textCentered($mid, 1084, 'Дата прохождения: ' . $date, 34, Palette::PAPER_MUTED);
+        $c->textCentered($mid, 1130, $this->host, 28, Palette::PAPER_FAINT);
+        return $c->jpeg(86);
     }
 
     public function render(int $iq, int $percentile, string $level, DateTimeImmutable $finishedAt, string $name = ''): string

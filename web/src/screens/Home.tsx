@@ -1,13 +1,25 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { activeMs, screen, track } from '../analytics'
 import { api, ApiError, price, seedPlan, sleep, type Offer, type Progress as Resume, type SessionState } from '../api'
 import type { Nav } from '../App'
+import { Star } from '../brand'
 import { first, markFirstUsed } from '../first'
 import { motionMs } from '../motion'
 import { Progress, QuestionView, useOptionKeys } from '../QuestionView'
 
 /** Заголовок вкладки главной — тот же, что ставит сервер (PageMeta): после «Назад» с теста он возвращается. */
 export const HOME_TITLE = 'IQ-тест онлайн — 30 заданий на логику и мышление'
+
+/** Пример отчёта — звёздная карта из чанка результата: грузится, только когда до блока дочитали. */
+const Showcase = lazy(() => import('./Showcase'))
+
+/** Четыре навыка: порядок и цвета — как на звёздной карте (brand.tsx), число заданий — как в Categories::BLUEPRINT. */
+const SKILLS = [
+  ['s1', 'Визуальные паттерны', 'Находить правило в матрицах и рядах фигур', 12],
+  ['s2', 'Числовые закономерности', 'Видеть, как устроен числовой ряд', 8],
+  ['s3', 'Логические выводы', 'Делать выводы из условий задачи', 5],
+  ['s4', 'Вербальная логика', 'Аналогии и связи между словами', 5],
+] as const
 
 type Props = {
   nav: Nav
@@ -110,7 +122,8 @@ export default function Home({ nav, resume, onEnter, onCta, toTest }: Props) {
   return (
     <main className={'screen landing' + (leaving ? ' leaving' : '')}>
       <section className="hero fade-away">
-        <h1 className="title-hero">Узнайте свой IQ</h1>
+        <p className="eyebrow"><Star />IQ покажем сразу — бесплатно</p>
+        <h1 className="title-hero">Узнайте свой <span className="grad">IQ</span></h1>
         {resume
           ? (
             <button className="trust trust-link" data-track="resume_test" onClick={goResume}>
@@ -146,37 +159,51 @@ export default function Home({ nav, resume, onEnter, onCta, toTest }: Props) {
 
       {error && <p className="alert-error" role="alert">{error}</p>}
       <p className="fineprint fade-away">
-        Пройти тест — бесплатно. Подробный отчёт с результатом — по подписке{prices && `: ${prices}`}. Отмена в один клик.
+        Тест и ваш IQ — бесплатно. Полный отчёт с разбором — по подписке{prices && `: ${prices}`}. Отмена в один клик.
       </p>
 
       <div className="below fade-away">
+        <section>
+          <h2 className="title-section">Что вы увидите после теста</h2>
+          <p className="section-lead">
+            IQ — сразу и бесплатно. В полном отчёте — карта четырёх навыков, разбор каждого задания и сертификат.
+          </p>
+          <Demo />
+        </section>
+
+        <section>
+          <h2 className="title-section">Четыре навыка — четыре звезды</h2>
+          <p className="section-lead">Каждый ответ зажигает звезду своего навыка. Из них и складывается ваша карта.</p>
+          <ul className="skills">
+            {SKILLS.map(([cls, title, text, count]) => (
+              <li key={cls} className={`skill ${cls}`}>
+                <Star className="skill-star" />
+                <b>{title}</b>
+                <span>{text}</span>
+                <em>{count} заданий</em>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         <section className="how">
           <h2 className="title-section">Как это устроено</h2>
           <ol>
             <li className="card"><h3>Отвечаете на {questions} заданий</h3><p>Один вопрос на экран, к прошлым можно вернуться. Прогресс сохраняется в этом браузере — можно закрыть вкладку и продолжить позже.</p></li>
-            <li className="card"><h3>Смотрите, что будет в отчёте</h3><p>До оплаты показываем состав отчёта и все условия подписки.</p></li>
-            <li className="card"><h3>Получаете результат</h3><p>IQ по стандартной шкале, процентиль, профиль по четырём навыкам и разбор каждого вопроса.</p></li>
+            <li className="card"><h3>Сразу видите свой IQ</h3><p>Бесплатно и без регистрации: число по стандартной шкале, ваше место среди других людей и самый сильный навык.</p></li>
+            <li className="card"><h3>Если захотите — открываете полный отчёт</h3><p>Профиль по четырём навыкам, разбор каждого задания с объяснением, сертификат с вашим именем и ссылка, которой можно поделиться.</p></li>
           </ol>
-        </section>
-
-        <section>
-          <h2 className="title-section">Что будет в отчёте</h2>
-          <ul className="checks">
-            <li><b>IQ с погрешностью</b> — шкала со средним 100 и стандартным отклонением 15</li>
-            <li><b>Процентиль</b> — какая доля людей набирает меньше</li>
-            <li><b>Профиль по 4 навыкам</b> — визуальные паттерны, числа, логика, слова</li>
-            <li><b>Разбор всех {questions} вопросов</b> — верные ответы с объяснениями</li>
-          </ul>
         </section>
 
         {offer && (
           <section>
             <h2 className="title-section">Сколько стоит</h2>
             <div className="card terms">
-              <div className="price-row"><span>Пробный доступ на {offer.plan.trial_days} дней</span><b>{price(offer.plan.trial_amount)}</b></div>
+              <div className="price-row free"><span>Тест и ваш IQ</span><b>Бесплатно</b></div>
+              <div className="price-row"><span>Полный отчёт: пробный доступ на {offer.plan.trial_days} дней</span><b>{price(offer.plan.trial_amount)}</b></div>
               <div className="price-row then"><span>Затем, если не отменить</span><b>{price(offer.plan.amount)} / {offer.plan.period_days} дней</b></div>
               <ul>
-                <li>Сам тест проходится бесплатно — платить нужно только за отчёт.</li>
+                <li>Платить нужно только за полный отчёт — и только если он вам нужен.</li>
                 <li>Подписка отменяется в один клик на странице отчёта.</li>
                 <li>После отмены доступ сохраняется до конца оплаченного периода.</li>
                 <li>Все условия ещё раз показываем перед оплатой.</li>
@@ -201,7 +228,7 @@ export default function Home({ nav, resume, onEnter, onCta, toTest }: Props) {
           </details>
           <details>
             <summary>Что бесплатно, а что по подписке?</summary>
-            <p>Тест проходится бесплатно. Отчёт с результатом открывается по подписке{offer && `: пробный доступ — ${price(offer.plan.trial_amount)} на ${offer.plan.trial_days} дней, дальше ${price(offer.plan.amount)} каждые ${offer.plan.period_days} дней`}, пока вы её не отмените.</p>
+            <p>Тест и итоговый IQ — бесплатно. Полный отчёт (профиль по навыкам, разбор заданий, сертификат) открывается по подписке{offer && `: пробный доступ — ${price(offer.plan.trial_amount)} на ${offer.plan.trial_days} дней, дальше ${price(offer.plan.amount)} каждые ${offer.plan.period_days} дней`}, пока вы её не отмените.</p>
           </details>
           <details>
             <summary>Можно пройти ещё раз?</summary>
@@ -220,5 +247,25 @@ export default function Home({ nav, resume, onEnter, onCta, toTest }: Props) {
         </div>
       </div>
     </main>
+  )
+}
+
+/** Пример отчёта подгружается, когда до него осталось меньше экрана: в стартовый JS звёздная карта не входит. */
+function Demo() {
+  const box = useRef<HTMLDivElement>(null)
+  const [near, setNear] = useState(false)
+  useEffect(() => {
+    const el = box.current
+    if (!el || typeof IntersectionObserver === 'undefined') return setNear(true)
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setNear(true), { rootMargin: '600px 0px' })
+    io.observe(el)
+    return () => io.disconnect()
+  }, [])
+  const wait = <div className="demo-wait" />
+  return (
+    <div className="demo" ref={box}>
+      <span className="demo-tag">Пример отчёта</span>
+      {near ? <Suspense fallback={wait}><Showcase /></Suspense> : wait}
+    </div>
   )
 }

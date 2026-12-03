@@ -7,19 +7,25 @@ woff2 распаковывается и фиксируется на нужной
 from __future__ import annotations
 
 import io
+import random
 from pathlib import Path
 
 from fontTools.ttLib import TTFont
 from fontTools.varLib import instancer
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageColor, ImageDraw, ImageFont, ImageOps
 
 ROOT = Path(__file__).resolve().parents[2]
 FONTS = ROOT / "web/node_modules/@fontsource-variable/onest/files"
 OUT = ROOT / "web/public"
 
-BG, SURFACE, BORDER = "#f3f5f2", "#ffffff", "#e0e5dd"
-INK, MUTED = "#12140f", "#6b7068"
-ACCENT, ACCENT_SOFT = "#24457a", "#e1e9f5"
+# Ночное небо: те же токены, что в web/src/styles.css и app/src/Share/Palette.php.
+BG, SURFACE, CELL, BORDER = "#060a1c", "#0b1130", "#131b3f", "#2a3468"
+INK, MUTED, FAINT = "#f3f5ff", "#b1b9db", "#9199bf"
+ACCENT, ACCENT_2 = "#b9a0ff", "#74aaff"
+NEBULA, NEBULA_2 = "#7c5cff", "#3878ff"
+# Звезда знака: четыре кубические кривые Безье в квадрате 24×24 (web/src/brand.tsx, STAR).
+STAR = [((12, 0), (12.9, 7.3), (16.7, 11.1), (24, 12)), ((24, 12), (16.7, 12.9), (12.9, 16.7), (12, 24)),
+        ((12, 24), (11.1, 16.7), (7.3, 12.9), (0, 12)), ((0, 12), (7.3, 11.1), (11.1, 7.3), (12, 0))]
 
 W, H, SS = 1200, 630, 2  # SS — суперсэмплинг для гладких краёв
 
@@ -64,39 +70,98 @@ def rr(d: ImageDraw.ImageDraw, box, radius, **kw) -> None:
     d.rounded_rectangle([v * SS for v in box], radius * SS, **kw)
 
 
+def rgb(color: str, alpha: float = 1.0) -> tuple[int, int, int, int]:
+    return (*ImageColor.getrgb(color), round(255 * alpha))
+
+
+def glow(img: Image.Image, cx: float, cy: float, radius: float, color: str, strength: float) -> None:
+    """Мягкое пятно света (туманность): яркость плавно спадает от центра к краю. Координаты — в пикселях img."""
+    size = max(2, round(2 * radius))
+    fall = ImageOps.invert(Image.radial_gradient("L")).resize((size, size), Image.BICUBIC)
+    mask = fall.point(lambda v: round(255 * strength * (v / 255) ** 2 * (3 - 2 * v / 255)))
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    layer.paste(Image.new("RGBA", (size, size), rgb(color)), (round(cx - radius), round(cy - radius)), mask)
+    img.alpha_composite(layer)
+
+
+def star(d: ImageDraw.ImageDraw, cx: float, cy: float, r: float, fill) -> None:
+    """Четырёхлучевая звезда знака с центром в точке и «радиусом» r (в пикселях холста)."""
+    pts = []
+    for a, b, c, e in STAR:
+        for i in range(12):
+            t = i / 12
+            u = 1 - t
+            pts.append(tuple((cx, cy)[k] + (u**3 * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t**3 * e[k] - 12) * r / 12
+                             for k in (0, 1)))
+    d.polygon(pts, fill=fill)
+
+
+def mark(d: ImageDraw.ImageDraw, x: float, y: float, size: float, dots: str, accent: str) -> None:
+    """Знак бренда: сетка 3×3 из точек, на месте девятой — звезда. x, y — левый верхний угол, в пикселях холста."""
+    unit = size / 32
+    for row, gy in enumerate((6, 16, 26)):
+        for col, gx in enumerate((6, 16, 26)):
+            cx, cy = x + gx * unit, y + gy * unit
+            if (row, col) == (2, 2):
+                star(d, cx, cy, 7.4 * unit, accent)
+            else:
+                r = 2.7 * unit
+                d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=rgb(dots, 1 - 0.14 * (row + col)))
+
+
+def sky(img: Image.Image, count: int, seed: int) -> None:
+    """Звёзды: положение и яркость — от seed, картинка каждый раз одна и та же."""
+    rnd = random.Random(seed)
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    for _ in range(count):
+        x, y = rnd.random() * img.width, rnd.random() * img.height
+        r = (0.6 + 1.6 * rnd.random() ** 3) * img.width / 1200
+        d.ellipse([x - r, y - r, x + r, y + r], fill=(255, 255, 255, round(255 * (0.25 + 0.6 * rnd.random()))))
+    img.alpha_composite(layer)
+
+
 def og() -> None:
-    img = Image.new("RGB", (W * SS, H * SS), BG)
+    img = Image.new("RGBA", (W * SS, H * SS), rgb(BG))
+    glow(img, 250 * SS, 180 * SS, 640 * SS, NEBULA, 0.5)
+    glow(img, 1180 * SS, 700 * SS, 520 * SS, NEBULA_2, 0.34)
+    sky(img, 170, 7)
     d = ImageDraw.Draw(img)
 
     # Бренд-знак и название
-    rr(d, (72, 64, 128, 120), 14, fill=ACCENT)
-    mark = Face(26, 700)
-    mark.draw(d, (72 + (56 - mark.width("IQ")) / 2, 79), "IQ", "#ffffff")
-    Face(28, 600).draw(d, (146, 78), "IQ-тест", INK)
+    mark(d, 70 * SS, 58 * SS, 60 * SS, INK, ACCENT)
+    Face(32, 600).draw(d, (146, 68), "IQ-тест", INK)
 
-    head = Face(72, 700)
-    head.draw(d, (72, 196), "Узнайте свой IQ", INK)
-    head.draw(d, (72, 282), "за 15 минут", ACCENT)
+    # Левая колонка — до 640 px: правее стоит матрица.
+    head = Face(70, 700)
+    head.draw(d, (72, 186), "Узнайте свой ", INK)
+    head.draw(d, (72 + head.width("Узнайте свой "), 186), "IQ", ACCENT)
+    Face(44, 600).draw(d, (72, 286), "сразу и бесплатно", ACCENT_2)
 
-    Face(36, 500).draw(d, (72, 408), "30 заданий · результат сразу", MUTED)
-    Face(30, 600).draw(d, (72, 530), "iq.ozzy1986.com", ACCENT)
+    info = Face(32, 500)
+    info.draw(d, (72, 392), "30 заданий · 15 минут", MUTED)
+    info.draw(d, (72, 436), "без регистрации", MUTED)
+    Face(30, 600).draw(d, (72, 524), "iq.ozzy1986.com", FAINT)
 
-    # Карточка-матрица 3x3 с пропуском: узнаваемый тип заданий теста
-    rr(d, (700, 96, 1128, 534), 32, fill=SURFACE, outline=BORDER, width=2 * SS)
+    # Матрица 3x3: узнаваемый тип заданий теста и сам знак бренда — на месте пропуска загорается звезда
+    glow(img, 914 * SS, 315 * SS, 330 * SS, NEBULA, 0.42)
+    d = ImageDraw.Draw(img)
+    rr(d, (700, 96, 1128, 534), 36, fill=SURFACE, outline=BORDER, width=2 * SS)
     x0, y0, cell, gap = 740, 136, 108, 12
     for r in range(3):
         for c in range(3):
             bx, by = x0 + c * (cell + gap), y0 + r * (cell + gap)
             rect = (bx, by, bx + cell, by + cell)
-            if (r, c) == (2, 2):
-                rr(d, rect, 18, fill=ACCENT)
-                q = Face(64, 700)
-                q.draw(d, (bx + (cell - q.width("?")) / 2, by + 16), "?", "#ffffff")
-                continue
-            rr(d, rect, 18, fill=ACCENT_SOFT)
             cx, cy = bx + cell / 2, by + cell / 2
+            if (r, c) == (2, 2):
+                rr(d, rect, 18, fill="#241f52", outline=ACCENT, width=2 * SS)
+                glow(img, cx * SS, cy * SS, 70 * SS, ACCENT, 0.55)
+                d = ImageDraw.Draw(img)
+                star(d, cx * SS, cy * SS, 34 * SS, INK)
+                continue
+            rr(d, rect, 18, fill=CELL, outline=BORDER, width=SS)
             shape, size = (r + c) % 3, 18 + 8 * r
-            fill = ACCENT if (r + 2 * c) % 2 == 0 else "#7f9acb"
+            fill = INK if (r + 2 * c) % 2 == 0 else ACCENT
             if shape == 0:
                 d.ellipse([(cx - size) * SS, (cy - size) * SS, (cx + size) * SS, (cy + size) * SS], fill=fill)
             elif shape == 1:
@@ -105,18 +170,20 @@ def og() -> None:
                 d.polygon([(cx * SS, (cy - size - 4) * SS), ((cx + size + 4) * SS, (cy + size) * SS),
                            ((cx - size - 4) * SS, (cy + size) * SS)], fill=fill)
 
-    img = img.resize((W, H), Image.LANCZOS)
-    img.quantize(colors=64, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(OUT / "og.png", optimize=True)
+    # Плавные переходы неба не переживают палитру в 64 цвета (полосы), поэтому PNG полноцветный.
+    img.convert("RGB").resize((W, H), Image.LANCZOS).save(OUT / "og.png", optimize=True)
 
 
 def icon_image(size: int, rounded: bool = True) -> Image.Image:
     big = size * 8
-    img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
-    d = ImageDraw.Draw(img)
-    d.rounded_rectangle([0, 0, big - 1, big - 1], round(big * 0.22) if rounded else 0, fill=ACCENT)
-    font = ImageFont.truetype(io.BytesIO(font_bytes("latin", 800)), int(big * 0.5))
-    box = d.textbbox((0, 0), "IQ", font=font)
-    d.text(((big - (box[2] - box[0])) / 2 - box[0], (big - (box[3] - box[1])) / 2 - box[1]), "IQ", font=font, fill="#ffffff")
+    img = Image.new("RGBA", (big, big), rgb("#0a0f2c"))
+    glow(img, big * 0.3, big * 0.2, big * 0.9, NEBULA, 0.55)
+    glow(img, big * 0.95, big * 1.0, big * 0.6, NEBULA_2, 0.35)
+    mark(ImageDraw.Draw(img), big * 0.17, big * 0.17, big * 0.66, INK, ACCENT)
+    if rounded:
+        mask = Image.new("L", (big, big), 0)
+        ImageDraw.Draw(mask).rounded_rectangle([0, 0, big - 1, big - 1], round(big * 0.22), fill=255)
+        img.putalpha(mask)
     return img.resize((size, size), Image.LANCZOS)
 
 

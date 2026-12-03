@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { activeMs, screen, track } from '../analytics'
 import { api, progress, sleep, type SessionState } from '../api'
+import { Mark } from '../brand'
 import { motionMs, reducedMotion } from '../motion'
 import { Progress, QuestionView, useOptionKeys } from '../QuestionView'
 import { Status, useTitle } from '../ui'
@@ -115,7 +116,7 @@ export default function Quiz({ state, onFinished, enterTop }: Props) {
   return (
     <main className={'screen quiz' + (enterTop !== undefined ? ' entered' : '')}>
       <div className="quiz-block" ref={block}>
-        <Progress index={index} total={questions.length}
+        <Progress index={index} total={questions.length} lit={questions.map((x) => (x.id in answers ? x.category : null))}
           left={<button className="link-btn" data-track="back" onClick={() => setIndex(index - 1)} disabled={index === 0 || busy}>← Назад</button>} />
         <QuestionView key={q.id} q={q} chosen={chosen} busy={busy} onChoose={choose} level={1} headingRef={heading} />
       </div>
@@ -140,7 +141,7 @@ function Analyzing() {
   }, [])
   return (
     <Status>
-      <div className="spinner" aria-hidden="true" />
+      <Mark className="mark-lg" live />
       <h1 className="title-page">Тест завершён</h1>
       <ul className="steps">
         {STEPS.map((text, i) => (

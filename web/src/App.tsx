@@ -1,6 +1,7 @@
 import { Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { screen } from './analytics'
 import { api, ApiError, progress, saved, type Progress, type SessionState } from './api'
+import { Mark, Sky } from './brand'
 import { reducedMotion } from './motion'
 import Home from './screens/Home'
 import { Checkout, ResultScreen, SharedScreen } from './screens/lazy'
@@ -101,10 +102,11 @@ export default function App() {
 
   return (
     <div className="app">
+      <Sky />
       <header className="site-header">
         <div className="header-inner">
-          <a className="brand" href="/" onClick={(e) => { e.preventDefault(); nav('/') }}>
-            <span className="brand-mark" aria-hidden="true">IQ</span>Тест
+          <a className="brand" href="/" aria-label="IQ-тест — на главную" onClick={(e) => { e.preventDefault(); nav('/') }}>
+            <Mark /><span>IQ<i>-тест</i></span>
           </a>
           {!match && (
             <button className={'btn btn-primary nav-cta' + (showCta ? ' shown' : '')} aria-hidden={!showCta} tabIndex={showCta ? 0 : -1}

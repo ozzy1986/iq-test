@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { screen, track } from '../analytics'
 import { api, clock, isEmail, price, type SessionState } from '../api'
 import type { Nav } from '../App'
 import { useTitle } from '../ui'
 import IqCard from './IqCard'
+import { CertArt, DynArt, FiguresArt, ReviewArt, ReviewBigArt, ShareArt, SkillsArt } from './PerkArt'
 import StarMap, { type Skill } from './StarMap'
 
 type Props = { state: SessionState; onState: (s: SessionState) => void; nav: Nav }
@@ -14,6 +15,11 @@ const plural = (n: number, one: string, few: string, many: string) => {
 }
 /** С какого IQ в отчёте гарантированно есть исторические личности (Result.figures, docs/api.md). */
 const FIGURES_FROM = 105
+/** С какого IQ первым и крупно показываем сертификат, а не разбор заданий (100 — среднее по шкале). */
+const PROUD_FROM = 100
+
+/** Пункт «Что в полном отчёте»: картинка-превью, для первого пункта — крупная. */
+type Perk = { title: string; text: string; art: ReactNode; big?: ReactNode }
 const days = (n: number) => `${n} ${plural(n, 'день', 'дня', 'дней')}`
 
 /** Сумма не разрывается переносом: «29» и «₽» на разных строках кнопки выглядят как ошибка. */
@@ -70,15 +76,27 @@ export default function Locked({ state, onState, nav }: Props) {
           dots: Array.from({ length: teaser.total }, (_, i) => i < teaser.correct) }
       : { key: title, title, value: null })
 
-  const perks = [
-    [`Разбор всех ${preview.total} заданий`, 'Верные ответы и объяснения к каждому'],
-    ['Сильные стороны и зоны роста', 'Профиль по четырём навыкам и выводы'],
+  // Что показать первым и крупно, зависит от результата. Высоким результатом хочется гордиться — впереди сертификат
+  // и карточка для мессенджеров. При результате ниже среднего важнее понять, где потерялись баллы, и попробовать
+  // снова — впереди разбор заданий и динамика, а сертификат в конце.
+  const high = preview.iq >= PROUD_FROM
+  const open = skills.findIndex((s) => s.value != null)
+  const all: Record<string, Perk> = {
+    review: { title: `Разбор всех ${preview.total} заданий`, text: 'Верные ответы и объяснения к каждому',
+      art: <ReviewArt />, big: <ReviewBigArt /> },
+    skills: { title: 'Сильные стороны и зоны роста', text: 'Профиль по четырём навыкам и выводы',
+      art: <SkillsArt open={open} value={skills[open]?.value ?? 0} /> },
+    figures: { title: 'На кого из великих вы похожи', text: 'Исторические личности с близкой оценкой IQ', art: <FiguresArt /> },
+    cert: { title: 'Сертификат PDF с вашим именем', text: 'Дата, IQ и процентиль — можно распечатать',
+      art: <CertArt iq={preview.iq} percentile={preview.percentile} />, big: <CertArt iq={preview.iq} percentile={preview.percentile} big /> },
+    share: { title: 'Ссылка «поделиться»', text: 'С красивой картинкой для мессенджеров',
+      art: <ShareArt iq={preview.iq} percentile={preview.percentile} /> },
+    dyn: { title: 'Динамика при повторных попытках', text: 'Каждый раз новые задания, результат на графике', art: <DynArt /> },
+  }
+  const perks = (high
     // Личности есть только у результатов от ~105 (оценки не дальше 15 пунктов): пустой раздел не обещаем.
-    ...(preview.iq >= FIGURES_FROM ? [['На кого из великих вы похожи', 'Исторические личности с близкой оценкой IQ']] : []),
-    ['Сертификат PDF с вашим именем', 'Дата, IQ и процентиль — можно распечатать'],
-    ['Ссылка «поделиться»', 'С красивой картинкой для мессенджеров'],
-    ['Динамика при повторных попытках', 'Каждый раз новые задания, результат на графике'],
-  ]
+    ? ['cert', 'skills', ...(preview.iq >= FIGURES_FROM ? ['figures'] : []), 'share', 'review', 'dyn']
+    : ['review', 'skills', 'dyn', 'cert', 'share']).map((key) => all[key])
 
   // Закреплённая кнопка: появляется, когда первая ушла вверх, и прячется у нижнего предложения,
   // чтобы не закрывать конец страницы (форму почты, подвал).
@@ -130,10 +148,11 @@ export default function Locked({ state, onState, nav }: Props) {
       <section>
         <h2>Что в полном отчёте</h2>
         <ul className="perks">
-          {perks.map(([title, text]) => (
-            <li key={title} className="perk">
+          {perks.map(({ title, text, art, big }, i) => (
+            <li key={title} className={'perk' + (i === 0 && big ? ' perk-wide' : '')}>
+              {i === 0 && big ? big : art}
+              <span className="perk-body"><b>{title}</b><span>{text}</span></span>
               <span className="perk-lock"><Lock /></span>
-              <span><b>{title}</b><span>{text}</span></span>
             </li>
           ))}
         </ul>

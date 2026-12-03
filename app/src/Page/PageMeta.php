@@ -27,7 +27,9 @@ final readonly class PageMeta
     private const string IMAGE_ALT = 'IQ-тест: узнайте свой IQ за 15 минут — 30 заданий, результат сразу';
     private const int IMAGE_WIDTH = 1200;
     private const int IMAGE_HEIGHT = 630;
-    private const string THEME_COLOR = '#f3f5f2';
+    /** Цвет панели браузера: --bg из web/src/styles.css — ночное небо сайта и светлая админка (html.adm). */
+    private const string THEME_COLOR = '#060a1c';
+    private const string ADMIN_THEME_COLOR = '#f3f5f2';
 
     /** @param string $origin https://iq.ozzy1986.com — без завершающего слэша и пути (Config::$origin) */
     public function __construct(private string $origin)
@@ -64,7 +66,7 @@ final readonly class PageMeta
         }
         $tags = [
             ...$tags,
-            self::meta('name', 'theme-color', self::THEME_COLOR),
+            self::meta('name', 'theme-color', self::isAdmin($path) ? self::ADMIN_THEME_COLOR : self::THEME_COLOR),
             self::meta('property', 'og:type', 'website'),
             self::meta('property', 'og:site_name', self::SITE_NAME),
             self::meta('property', 'og:title', $title),

@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode, type Ref } from 'react'
 import type { Question } from './api'
+import { skillClass } from './brand'
 import { Matrix, OptionBody, sizesVary } from './Figure'
 
 const LETTERS = 'ABCDEF'
@@ -22,7 +23,7 @@ export function QuestionView({ q, chosen, busy, onChoose, level, headingRef }: P
   const H = level === 1 ? 'h1' : 'h2'
   return (
     <div className="question">
-      <p className="chip chip-accent">{q.category}</p>
+      <p className={`chip chip-skill ${skillClass(q.category)}`}>{q.category}</p>
       <H className="prompt" ref={headingRef} tabIndex={-1}>{q.prompt}</H>
       {q.series && <p className="series">{q.series}</p>}
       {q.figure && <Matrix figure={q.figure} vary={vary} />}
@@ -39,17 +40,25 @@ export function QuestionView({ q, chosen, busy, onChoose, level, headingRef }: P
   )
 }
 
-/** Строка над заданием: слева «Назад» (или подсказка на главной), справа номер вопроса, под ней — прогресс. */
-export function Progress({ index, total, left }: { index: number; total: number; left: ReactNode }) {
+/**
+ * Строка над заданием: слева «Назад» (или подсказка на главной), справа номер вопроса, под ней — прогресс:
+ * дорожка из звёзд по числу заданий. Отвеченное задание загорается цветом своего навыка — тем же, каким оно
+ * потом светится на звёздной карте результата.
+ * lit — по заданиям: категория отвеченного, null — ответа ещё нет. Без lit горят все до текущего.
+ */
+export function Progress({ index, total, left, lit }: { index: number; total: number; left: ReactNode; lit?: (string | null)[] }) {
   return (
     <>
       <div className="progress-row">
         {left}
         <span className="muted" aria-live="polite">Вопрос {index + 1} из {total}</span>
       </div>
-      <div className="progress" role="progressbar" aria-label="Прогресс теста" aria-valuemin={0}
+      <div className="stars" role="progressbar" aria-label="Прогресс теста" aria-valuemin={0}
         aria-valuemax={total} aria-valuenow={index}>
-        <div style={{ width: `${(index / total) * 100}%` }} />
+        {Array.from({ length: total }, (_, i) => {
+          const cat = lit ? lit[i] : i < index ? '' : null
+          return <i key={i} className={(i === index ? 'cur ' : '') + (cat != null ? `on ${skillClass(cat)}` : '')} />
+        })}
       </div>
     </>
   )

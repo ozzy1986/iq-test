@@ -27,7 +27,7 @@ final class PageMetaTest extends TestCase
         self::assertStringContainsString('<meta property="og:image:height" content="630">', $head);
         self::assertStringContainsString('<meta property="og:locale" content="ru_RU">', $head);
         self::assertStringContainsString('<meta name="twitter:card" content="summary_large_image">', $head);
-        self::assertStringContainsString('<meta name="theme-color" content="#f3f5f2">', $head);
+        self::assertStringContainsString('<meta name="theme-color" content="#060a1c">', $head);
         self::assertStringContainsString('<meta name="description" content="Пройдите IQ-тест за 15 минут', $head);
     }
 
@@ -54,9 +54,11 @@ final class PageMetaTest extends TestCase
         yield 'главная с лишним слэшем' => ['//'];
     }
 
-    public function testAdminHasOwnTitle(): void
+    public function testAdminHasOwnTitleAndLightBrowserBar(): void
     {
-        self::assertStringContainsString('<title>Админка — IQ-тест</title>', (new PageMeta(self::ORIGIN))->head('/admin/x'));
+        $head = (new PageMeta(self::ORIGIN))->head('/admin/x');
+        self::assertStringContainsString('<title>Админка — IQ-тест</title>', $head);
+        self::assertStringContainsString('<meta name="theme-color" content="#f3f5f2">', $head, 'админка светлая, сайт — тёмный');
     }
 
     public function testValuesAreEscaped(): void

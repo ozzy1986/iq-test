@@ -115,11 +115,11 @@ function Full({ state, onState, retake, retaking }: Props) {
           {result.review.map((r) => (
             <details key={r.n}>
               <summary>
-                <i className={r.is_correct ? 'mark ok' : 'mark bad'} aria-label={r.is_correct ? 'Верно' : 'Неверно'}>{r.is_correct ? '✓' : '✕'}</i>
+                <i className={r.is_correct ? 'mark-ok' : 'mark-bad'} aria-label={r.is_correct ? 'Верно' : 'Неверно'}>{r.is_correct ? '✓' : '✕'}</i>
                 <span><b>Вопрос {r.n}</b><em>{r.category} · сложность {r.difficulty} из 5</em></span>
               </summary>
               <p>{r.prompt}</p>
-              {r.series && <p className="series sm">{r.series}</p>}
+              {r.series && <p className="series series-sm">{r.series}</p>}
               {r.figure && <Matrix figure={r.figure} small vary={sizesVary([...r.figure.cells, r.your?.fig, r.right.fig])} />}
               <div className="answers">
                 {!r.is_correct && r.your && <div className="answer bad"><span>Ваш ответ</span><OptionBody option={r.your} vary={sizesVary([...(r.figure?.cells ?? []), r.your.fig, r.right.fig])} /></div>}

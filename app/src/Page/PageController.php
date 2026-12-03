@@ -34,6 +34,9 @@ final readonly class PageController
 {
     public const string FIRST_ID = 'iq-first';
     public const string SHARE_ID = 'iq-share';
+    /** Категория, с которой начинается тест на главной (ключ Categories::BLUEPRINT), и сколько seed пробовать ради неё. */
+    public const string FIRST_CAT = 'pattern';
+    public const int FIRST_TRIES = 12;
 
     public function __construct(
         private string $templatePath,
@@ -96,8 +99,15 @@ final readonly class PageController
      */
     public function firstQuestion(): array
     {
-        $seed = Rng::freshSeed();
-        $questions = Generator::build($seed);
+        // Первый экран открывает матрица: это узнаваемый образ IQ-теста (и знак бренда — та же сетка 3×3 с пропуском),
+        // ей не нужно чтение, и ответ даётся одним касанием. Какая категория окажется первой, решает seed, поэтому
+        // берём свежие seed, пока тест не начнётся с матрицы. Сборка теста — около 1 мс, матрица первой выпадает
+        // чаще чем в трети случаев; если за FIRST_TRIES попыток не выпала — отдаём тест как есть.
+        $try = 0;
+        do {
+            $seed = Rng::freshSeed();
+            $questions = Generator::build($seed);
+        } while ($questions[0]['cat'] !== self::FIRST_CAT && ++$try < self::FIRST_TRIES);
         return [
             'token' => $this->firstToken->issue($seed),
             'question' => Generator::publicQuestions([$questions[0]])[0],
