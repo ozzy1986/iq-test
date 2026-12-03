@@ -18,9 +18,23 @@ final readonly class AccessPolicy
     ) {
     }
 
+    /** Своя подписка профиля (оплата, отмена). Для решения «пускать ли» — entitlementOf / allows. */
     public function subscriptionOf(string $profileId): ?Subscription
     {
         return $this->subscriptions->findByProfile($profileId);
+    }
+
+    /** Доступ профиля сейчас: своя подписка (с фазы S9 — и подписка владельца семьи). */
+    public function entitlementOf(string $profileId): Entitlement
+    {
+        $own = $this->subscriptionOf($profileId);
+        return new Entitlement($this->hasAccess($own), $own);
+    }
+
+    /** Единственная проверка платных функций клуба. */
+    public function allows(string $profileId, Feature $feature): bool
+    {
+        return $this->entitlementOf($profileId)->allows($feature);
     }
 
     public function hasAccess(?Subscription $subscription): bool
