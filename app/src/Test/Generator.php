@@ -6,17 +6,10 @@ namespace Iq\Test;
 
 /**
  * Сборка теста: 30 заданий нарастающей сложности, новые при каждом прохождении (перенос app/generator.py).
- *
- * Числовые ряды и визуальные матрицы строятся по правилам со случайными параметрами,
- * вербальные и логические задания берутся из банка. Правильные ответы и пояснения хранятся
- * вместе с прохождением на сервере и клиенту не отдаются.
+ * Сами задания делает QuestionFactory; здесь — состав по схеме Categories::BLUEPRINT, порядок и номера.
+ * Правильные ответы и пояснения хранятся вместе с прохождением на сервере и клиенту не отдаются.
  *
  * @phpstan-import-type QuestionData from Categories
- * @phpstan-import-type FigQuestion from Matrix
- * @phpstan-import-type NumQuestion from NumericSeries
- * @phpstan-type TextQuestion array{
- *     kind: string, prompt: string, options: list<array{text: string}>, correct: int, explain: string
- * }
  */
 final class Generator
 {
@@ -37,13 +30,8 @@ final class Generator
             // воспринимаются как повтор задания, поэтому каждый следующий выбирается из оставшихся.
             $used = [];
             foreach ($difficulties as $slot => $d) {
-                [$q, $used[]] = match ($cat) {
-                    'pattern' => self::pattern($rng, $d, $slot, $used),
-                    'num' => self::typed(NumericSeries::build($rng, $d, $used)),
-                    default => self::typed(self::text($rng, $d, $cat, $used)),
-                };
-                // kind — тип задания («num:3:fib»): единица, по которой калибруется сложность.
-                $q = [...$q, 'kind' => "$cat:$d:{$q['kind']}", 'cat' => $cat, 'difficulty' => $d];
+                $arrow = $cat === 'pattern' && in_array($slot, self::ARROW_SLOTS, true);
+                [$q, $used[]] = QuestionFactory::one($rng, $cat, $d, $used, $arrow);
                 $items[] = ['difficulty' => $d, 'order' => $rng->float(), 'q' => $q];
             }
         }
@@ -66,61 +54,6 @@ final class Generator
      */
     public static function publicQuestions(array $questions): array
     {
-        $result = [];
-        foreach ($questions as $q) {
-            $pub = ['id' => $q['id'], 'prompt' => $q['prompt']];
-            if (isset($q['series'])) {
-                $pub['series'] = $q['series'];
-            }
-            if (isset($q['figure'])) {
-                $pub['figure'] = $q['figure'];
-            }
-            $pub['options'] = $q['options'];
-            $pub['category'] = Categories::title($q['cat']);
-            $result[] = $pub;
-        }
-
-        return $result;
-    }
-
-    /**
-     * Задание и его тип для проверки повторов (у рядов и текстовых заданий тип — это kind).
-     *
-     * @template Q of array{kind: string}
-     * @param Q $q
-     * @return array{Q, string}
-     */
-    private static function typed(array $q): array
-    {
-        return [$q, $q['kind']];
-    }
-
-    /**
-     * В части слотов вместо матрицы — ряд со стрелкой: разнообразие форматов.
-     * Тип матрицы — её набор правил: матрицы с одинаковым набором выглядят как одно и то же задание.
-     *
-     * @param list<string> $used
-     * @return array{FigQuestion, string}
-     */
-    private static function pattern(Rng $rng, int $d, int $slot, array $used): array
-    {
-        return in_array($slot, self::ARROW_SLOTS, true) ? [Matrix::arrows($rng, $d), "arrows:$d"] : Matrix::matrix($rng, $d, $used);
-    }
-
-    /**
-     * @param list<string> $used
-     * @return TextQuestion
-     */
-    private static function text(Rng $rng, int $d, string $cat, array $used): array
-    {
-        $item = $cat === 'logic' ? Bank::logic($rng, $d, $used) : Bank::verbal($rng, $d, $used);
-
-        return [
-            'kind' => $item['kind'],
-            'prompt' => $item['prompt'],
-            'options' => array_map(static fn (string $o): array => ['text' => $o], $item['options']),
-            'correct' => $item['correct'],
-            'explain' => $item['explain'],
-        ];
+        return array_map(QuestionFactory::public(...), $questions);
     }
 }
